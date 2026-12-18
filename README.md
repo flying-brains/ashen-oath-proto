@@ -1,6 +1,6 @@
 # 잿빛 맹세 (Ashen Oath) — 모바일 쿼터뷰 액션 전투 프로토타입
 
-브라우저에서 바로 플레이: **https://chaosss81.github.io/ashen-oath-proto/**
+브라우저에서 바로 플레이: **https://flying-brains.github.io/ashen-oath-proto/**
 
 - 휴대폰 가로 화면 기준 (왼쪽 가상 스틱 이동, 오른쪽 공격·회피·스킬 버튼). PC는 키보드로도 조작 가능
 - 3막 + 보스 3명, 약 30분 분량. 자동 전투·결제 요소 없음
