@@ -1,0 +1,844 @@
+// game.js: 플레이어·적 상태 머신, 전투 판정, 기세·붕괴·처형, 웨이브
+
+const ARENA = 11;            // 투기장 반경 (월드 단위, 정사각 → 화면상 마름모)
+const MOM_BAR = 100 / 3;     // 기세 1칸
+
+// 약공격 4타: st 선딜, ac 판정, rc 후딜(초). r 사거리, arc 각도, lunge 전진 거리
+const P_HITS = [
+  { st: .10, ac: .08, rc: .22, r: 1.8, arc: 120, dmg: 10, brk: 4, lunge: .35, kb: 2 },
+  { st: .10, ac: .08, rc: .22, r: 1.8, arc: 120, dmg: 11, brk: 4, lunge: .35, kb: 2 },
+  { st: .12, ac: .08, rc: .26, r: 2.3, arc: 50, dmg: 14, brk: 6, lunge: 1.1, kb: 3 },
+  { st: .22, ac: .10, rc: .38, r: 2.2, arc: 360, dmg: 22, brk: 12, lunge: .2, kb: 7, heavy: 1 },
+];
+const HEAVY = [null,
+  { st: .08, ac: .1, rc: .34, r: 2.8, arc: 110, dmg: 30, brk: 26, kb: 6 },
+  { st: .10, ac: .12, rc: .44, r: 3.2, arc: 360, dmg: 48, brk: 42, kb: 9, stun: 1 },
+];
+const SKILLS = [
+  { name: '균열 돌격', cost: MOM_BAR, cd: 6 },
+  { name: '잿불 회오리', cost: MOM_BAR, cd: 10 },
+  { name: '맹세의 자세', cost: 0, cd: 12 },
+];
+
+// 적 정의. par: 패링 가능(노랑) / 0이면 패링 불가(빨강)
+// 공격 종류 k: cone 부채꼴 · circle 원 · line 직선(proj면 투사체, 아니면 돌진) · leap 도약 내려찍기
+//             volley 부채꼴 탄막 · ring 원형 탄막 · mark 바닥 표식 · blink 순간이동 · summon 소환
+// fin: 연속 공격의 마지막 타를 다른 공격으로 바꿈 · w/rmin/rmax: 보스의 공격 선택 가중치와 거리 조건
+const ETYPES = {
+  skel: { name: '해골 병사', hp: 45, brk: 30, spd: 2.2, r: .42, role: 'm',
+    atk: [{ k: 'cone', r: 1.7, arc: 90, wind: .7, dmg: 17, par: 1, cd: 1.6 }] },
+  shield: { name: '방패병', hp: 90, brk: 70, spd: 1.6, r: .5, role: 'm', guard: 1,
+    atk: [{ k: 'cone', r: 1.7, arc: 70, wind: .85, dmg: 22, par: 1, cd: 2.2, lunge: .8 }] },
+  archer: { name: '궁수', hp: 32, brk: 24, spd: 2.0, r: .4, role: 'r',
+    atk: [{ k: 'line', r: 10, wind: .95, dmg: 15, par: 1, cd: 2.8, proj: 1 }] },
+  brute: { name: '광전사', hp: 420, brk: 170, spd: 2.4, r: .75, role: 'm', elite: 1,
+    atk: [{ k: 'circle', r: 2.7, wind: 1.15, dmg: 38, par: 0, cd: 2.4 },
+          { k: 'cone', r: 2.3, arc: 120, wind: .65, dmg: 24, par: 1, cd: 1.8, combo: 3 }] },
+  hound: { name: '잿불 사냥개', hp: 36, brk: 24, spd: 3.4, r: .45, role: 'm',
+    atk: [{ k: 'line', r: 4.2, wind: .6, dmg: 16, par: 1, cd: 2.4 }] },
+  ghoul: { name: '잿불 구울', hp: 40, brk: 28, spd: 2.5, r: .45, role: 'm', notok: 1,
+    atk: [{ k: 'circle', r: 1.9, wind: 1.0, dmg: 30, par: 0, cd: 1, boom: 1 }] },
+  caster: { name: '저주술사', hp: 48, brk: 32, spd: 1.8, r: .42, role: 'r',
+    atk: [{ k: 'mark', r: 1.5, n: 1, wind: .8, delay: 1.05, dmg: 22, par: 0, cd: 3.6 }] },
+  knight: { name: '잿빛 기사', hp: 260, brk: 130, spd: 2.5, r: .6, role: 'm', elite: 1, guard: 1, scale: 1.3,
+    atk: [{ k: 'cone', r: 2.1, arc: 100, wind: .55, dmg: 19, par: 1, cd: 2.0, combo: 3, fin: { k: 'circle', r: 2.4, wind: .8, dmg: 28, par: 0 } },
+          { k: 'line', r: 5, wind: .9, dmg: 28, par: 0, cd: 2.6 }] },
+  // ---------- 보스 ----------
+  warlord: { name: '광전사 대장 고르반', draw: 'brute', boss: 1, elite: 1, scale: 1.9, hp: 1700, brk: 360, spd: 2.5, r: .85, role: 'b',
+    atk: [{ k: 'circle', r: 3, wind: 1.1, dmg: 36, par: 0, cd: 2.0, w: 1, rmax: 2.6 },
+          { k: 'cone', r: 2.5, arc: 120, wind: .6, dmg: 22, par: 1, cd: 1.6, combo: 3, w: 2, rmax: 2.4 },
+          { k: 'leap', r: 2.6, wind: 1.15, dmg: 32, par: 0, cd: 2.4, w: 1.4, rmin: 4.5 }],
+    p2: { at: .5, msg: '광분', spd: 1.2, rec: .35, atk: [
+          { k: 'circle', r: 3.4, wind: 1.0, dmg: 38, par: 0, cd: 1.8, w: 1, rmax: 2.8 },
+          { k: 'cone', r: 2.6, arc: 130, wind: .5, dmg: 22, par: 1, cd: 1.4, combo: 4, w: 2, rmax: 2.4, fin: { k: 'circle', r: 3, wind: .85, dmg: 34, par: 0 } },
+          { k: 'leap', r: 3, wind: 1.0, dmg: 34, par: 0, cd: 2, w: 1.6, rmin: 4 },
+          { k: 'summon', sum: ['skel', 'skel'], wind: 1.0, cd: 3, w: .6, max: 3 }] } },
+  witch: { name: '재의 마녀 이셀', boss: 1, elite: 1, scale: 1.5, hp: 2300, brk: 400, spd: 2.2, r: .6, role: 'b', ranged: 1,
+    atk: [{ k: 'volley', n: 3, spread: 30, speed: 9, wind: .85, dmg: 17, par: 1, cd: 1.8, w: 2 },
+          { k: 'mark', r: 1.6, n: 5, wind: 1.0, delay: 1.1, dmg: 24, par: 0, cd: 2.6, w: 1.4 },
+          { k: 'blink', wind: .45, cd: .4, near: 3.2 },
+          { k: 'summon', sum: ['ghoul', 'ghoul'], wind: 1.1, cd: 3, w: .7, max: 4 }],
+    p2: { at: .5, msg: '불꽃의 장막', spd: 1.15, rec: .35, atk: [
+          { k: 'volley', n: 5, spread: 60, speed: 10, wind: .75, dmg: 17, par: 1, cd: 1.5, w: 2 },
+          { k: 'ring', n: 14, speed: 6.5, wind: 1.1, dmg: 20, par: 0, cd: 2.4, w: 1.2 },
+          { k: 'mark', r: 1.7, n: 7, wind: .9, delay: 1.0, dmg: 24, par: 0, cd: 2.4, w: 1.2 },
+          { k: 'blink', wind: .4, cd: .3, near: 3.2 },
+          { k: 'summon', sum: ['ghoul', 'hound'], wind: 1.0, cd: 3, w: .6, max: 4 }] } },
+  oath: { name: '맹세를 깬 자', boss: 1, elite: 1, scale: 1.75, hp: 3400, brk: 460, spd: 3.0, r: .8, role: 'b',
+    atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .5, dmg: 19, par: 1, cd: 1.3, combo: 3, w: 2.4, rmax: 2.4 },
+          { k: 'line', r: 6, wind: .85, dmg: 32, par: 0, cd: 1.8, w: 1.2, rmin: 2.5 },
+          { k: 'leap', r: 2.8, wind: 1.05, dmg: 34, par: 0, cd: 2.2, w: 1, rmin: 4.5 },
+          { k: 'volley', n: 5, spread: 50, speed: 10, wind: .7, dmg: 18, par: 1, cd: 1.8, w: .8, rmin: 4 }],
+    p2: { at: .55, msg: '꺼지지 않는 맹세', spd: 1.15, rec: .3, atk: [
+          { k: 'cone', r: 2.6, arc: 120, wind: .45, dmg: 18, par: 1, cd: 1.2, combo: 4, w: 2.4, rmax: 2.4, fin: { k: 'circle', r: 3.2, wind: .8, dmg: 34, par: 0 } },
+          { k: 'line', r: 7, wind: .75, dmg: 34, par: 0, cd: 1.6, w: 1.2, rmin: 2.5, combo: 2 },
+          { k: 'leap', r: 3, wind: .95, dmg: 36, par: 0, cd: 2, w: 1, rmin: 4, after: 1 },
+          { k: 'ring', n: 16, speed: 7, wind: .9, dmg: 20, par: 1, cd: 2, w: .8 },
+          { k: 'volley', n: 6, spread: 66, speed: 11, wind: .65, dmg: 17, par: 1, cd: 1.6, w: .8, rmin: 4 }] } },
+};
+
+// 3막 구성. 막마다 일반 웨이브 7 + 보스. g: 증원 묶음 (앞 묶음이 거의 정리되면 다음 묶음 등장)
+// hp·dmg: 일반 적 체력·피해 배율, cd: 공격 간격 배율 (보스는 배율 없음)
+const ACTS = [
+  { sub: '1막', name: '잿빛 투기장', theme: 0, hp: 1.1, dmg: 1, cd: 1, env: null,
+    story: '맹세를 지키지 못한 기사들은 재가 되어 이 투기장을 떠돈다. 마지막 남은 맹세의 불씨를 품고, 첫 번째 문을 연다.',
+    waves: [
+      { g: [['skel', 'skel', 'skel'], ['skel', 'skel', 'skel'], ['skel', 'skel', 'archer']], sub: '기본 콤보와 회피' },
+      { g: [['skel', 'skel', 'archer'], ['skel', 'archer', 'skel'], ['skel', 'skel', 'skel']], sub: '궁수: 화살도 패링할 수 있습니다' },
+      { g: [['shield', 'skel', 'skel'], ['shield', 'archer', 'skel'], ['skel', 'skel', 'archer']], sub: '방패병: 정면은 강공격으로' },
+      { g: [['hound', 'hound', 'skel'], ['hound', 'skel', 'archer'], ['hound', 'hound', 'skel']], sub: '사냥개: 노란 돌진도 패링됩니다' },
+      { g: [['skel', 'skel', 'shield', 'archer'], ['hound', 'hound', 'skel'], ['shield', 'shield', 'archer']], sub: '혼전: 공격 토큰을 읽으세요' },
+      { g: [['brute'], ['skel', 'skel', 'archer'], ['skel', 'skel']], sub: '광전사: 빨간 장판은 회피' },
+      { g: [['shield', 'shield', 'archer', 'archer'], ['hound', 'hound', 'hound', 'skel'], ['brute', 'skel']], sub: '투기장의 마지막 시험' },
+      { g: [['warlord'], ['skel', 'skel'], ['skel', 'archer'], ['skel', 'skel'], ['hound', 'hound']], boss: 'warlord', sub: '멀어지면 도약해 내려찍습니다' },
+    ] },
+  { sub: '2막', name: '불타는 지하묘지', theme: 1, hp: 1.45, dmg: 1.2, cd: .92, env: 'lava',
+    story: '투기장 아래, 불타는 지하묘지. 재의 마녀가 죽은 자들을 불씨로 일으켜 세우고 있다. 갈라진 바닥에서는 용암이 솟는다.',
+    waves: [
+      { g: [['ghoul', 'ghoul', 'skel', 'skel'], ['ghoul', 'skel', 'skel'], ['ghoul', 'ghoul', 'skel']], sub: '구울: 빨간 원이 터지기 전에 벗어나세요' },
+      { g: [['caster', 'skel', 'skel'], ['caster', 'hound', 'hound'], ['skel', 'skel', 'skel']], sub: '저주술사: 발밑 표식을 피하세요' },
+      { g: [['shield', 'shield', 'ghoul', 'archer'], ['skel', 'skel', 'ghoul', 'archer'], ['ghoul', 'ghoul', 'ghoul']], sub: '앞은 막고 뒤는 터진다' },
+      { g: [['hound', 'hound', 'hound', 'caster'], ['ghoul', 'ghoul', 'ghoul', 'skel'], ['hound', 'hound', 'caster']], sub: '사냥 무리' },
+      { g: [['brute', 'caster'], ['archer', 'archer', 'ghoul', 'ghoul'], ['skel', 'skel', 'skel', 'caster']], sub: '광전사가 다시 나타났습니다' },
+      { g: [['caster', 'caster', 'shield', 'shield'], ['ghoul', 'ghoul', 'hound', 'hound'], ['archer', 'archer', 'skel', 'skel']], sub: '묘지의 파수꾼' },
+      { g: [['brute', 'brute'], ['ghoul', 'ghoul', 'caster'], ['hound', 'hound', 'skel', 'skel']], sub: '두 광전사' },
+      { g: [['witch']], boss: 'witch', sub: '가까이 가면 순간이동합니다' },
+    ] },
+  { sub: '3막', name: '맹세의 첨탑', theme: 2, hp: 1.8, dmg: 1.4, cd: .85, env: 'shard',
+    story: '첨탑 꼭대기에서 맹세를 깬 자가 기다린다. 한때 너와 같은 불꽃 앞에서 맹세했던 자. 하늘에서는 식은 빛의 파편이 떨어진다.',
+    waves: [
+      { g: [['knight', 'skel', 'skel'], ['archer', 'archer', 'skel'], ['skel', 'skel', 'skel']], sub: '기사: 연속 공격 끝의 빨간 일격을 조심' },
+      { g: [['shield', 'shield', 'caster', 'hound'], ['ghoul', 'ghoul', 'hound', 'caster'], ['skel', 'skel', 'skel', 'archer']], sub: '첨탑의 문지기' },
+      { g: [['knight', 'knight'], ['skel', 'skel', 'archer', 'skel'], ['ghoul', 'ghoul', 'ghoul']], sub: '두 기사' },
+      { g: [['brute', 'caster', 'caster'], ['knight', 'archer', 'archer'], ['hound', 'hound', 'hound']], sub: '돌과 주문' },
+      { g: [['hound', 'hound', 'ghoul', 'ghoul', 'archer'], ['shield', 'knight', 'caster'], ['brute']], sub: '맹세를 저버린 자들' },
+      { g: [['knight', 'brute'], ['caster', 'caster', 'archer', 'archer'], ['ghoul', 'ghoul', 'hound', 'hound']], sub: '첨탑 경비대' },
+      { g: [['knight', 'knight', 'caster'], ['brute', 'archer', 'archer'], ['knight', 'ghoul', 'ghoul']], sub: '마지막 계단' },
+      { g: [['oath']], boss: 'oath', sub: '모든 것을 걸고' },
+    ] },
+];
+const VICTORY_TEXT = '맹세를 깬 자가 무너지고, 첨탑의 불꽃이 다시 타오른다. 재가 된 기사들의 맹세도 이제 쉴 곳을 얻었다.';
+
+// 각인: 웨이브를 깰 때마다 셋 중 하나를 고름
+const PERKS = [
+  { id: 'atk', name: '잿불 칼날', desc: '모든 공격 피해 +15%', max: 5 },
+  { id: 'hp', name: '강철 맹세', desc: '최대 체력 +40, 체력 모두 회복', max: 4 },
+  { id: 'parry', name: '반사 신경', desc: '패링 판정 시간 +0.07초', max: 2 },
+  { id: 'dodge', name: '세 번째 발걸음', desc: '회피 충전 +1', max: 1 },
+  { id: 'trail', name: '불꽃 발자국', desc: '회피한 자리에 불길이 남아 적을 태움', max: 2 },
+  { id: 'pblast', name: '맹세의 메아리', desc: '패링 성공 시 주변에 충격파', max: 3 },
+  { id: 'chain', name: '처형 연쇄', desc: '처형하면 주변 적의 붕괴 게이지가 크게 깎임', max: 2 },
+  { id: 'mom', name: '타오르는 기세', desc: '기세 획득량 +30%', max: 3 },
+  { id: 'awk', name: '긴 각성', desc: '각성 지속 시간 +3초', max: 2 },
+  { id: 'pot', name: '포션 주머니', desc: '포션 +2개', max: 3 },
+  { id: 'heal', name: '치유의 재', desc: '웨이브 클리어 회복 +12%', max: 3 },
+  { id: 'brk', name: '부수는 자', desc: '붕괴 피해 +25%', max: 3 },
+  { id: 'long', name: '처형인의 시간', desc: '붕괴 상태가 1.5초 더 지속', max: 2 },
+  { id: 'last', name: '마지막 맹세', desc: '막마다 한 번, 쓰러질 피해를 견딤', max: 1 },
+  { id: 'wave', name: '잿불 초승달', desc: '4타째 공격이 관통하는 불꽃 참격을 날림', max: 3 },
+  { id: 'dash', name: '균열 가속', desc: '돌격 재사용 대기 -35%, 돌격 피해 2배', max: 1 },
+  { id: 'whirl', name: '큰 회오리', desc: '회오리 범위 +30%, 4회 타격', max: 1 },
+  { id: 'stance', name: '흔들림 없는 자세', desc: '자세 재사용 대기 -40%, 반격 피해 +60%', max: 1 },
+  { id: 'crit', name: '날카로운 눈', desc: '치명타 확률 +10%', max: 3 },
+  { id: 'reflect', name: '되받아치기', desc: '튕겨낸 투사체 피해 2배, 관통', max: 1 },
+  { id: 'thorn', name: '가시 갑옷', desc: '맞으면 주변 적에게 반사 피해', max: 2 },
+  { id: 'charge', name: '빠른 차지', desc: '차지 시간 -30%', max: 1 },
+  { id: 'vamp', name: '피의 맹세', desc: '적을 때릴 때마다 체력 1 회복', max: 3 },
+  { id: 'start', name: '불씨 간직', desc: '웨이브 시작 시 기세 1칸', max: 1 },
+];
+
+const G = { mode: 'title', t: 0, p: null, en: [], proj: [], fx: [], parts: [], nums: [], zones: [], hz: [],
+  act: 0, wave: 0, groups: [], pending: [], spawnT: 0, nextT: 0, envT: 0, cleared: false, hitstop: 0, slowT: 0, tokens: { m: 0, r: 0 },
+  hurtFlash: 0, stats: null, swId: 0, buzzed: false, ckpt: null };
+let eid = 0;
+const pk = id => (G.p && G.p.perks[id]) || 0;
+const maxDodges = () => 2 + pk('dodge');
+const chargeK = () => pk('charge') ? .7 : 1;
+const skillCd = i => SKILLS[i].cd * (i === 0 && pk('dash') ? .65 : i === 2 && pk('stance') ? .6 : 1);
+
+// save: 막 시작 시점의 체크포인트 (없으면 새 게임)
+function newGame(save) {
+  Object.assign(G, { t: 0, en: [], proj: [], fx: [], parts: [], nums: [], zones: [], hz: [], hitstop: 0, slowT: 0, hurtFlash: 0,
+    tokens: { m: 0, r: 0 }, nextT: 0, endT: 0, swId: 0, groups: [], pending: [], cleared: false, result: false });
+  G.stats = { kills: 0, parry: 0, perfect: 0, exec: 0, combo: 0, comboT: 0, maxCombo: 0, dmgTaken: 0, time: 0 };
+  G.p = { x: 0, y: 0, face: .785, hp: 200, maxHp: 200, st: 'idle', t: 0, combo: 0, comboWin: 0, hit: null, hitDone: false, queued: false,
+    dodges: 2, dodgeRe: 0, iframe: 0, dodgeAt: -9, ddx: 0, ddy: 0, mom: 0, momSw: -1, lastHitT: -9, awaken: 0, crit: false,
+    potions: 3, potCd: 0, cd: [0, 0, 0], holdT: -1, chargeLv: 0, sarmor: false, skill: null, kx: 0, ky: 0, flash: 0, execE: null, walk: 0,
+    perks: {}, lastOath: false };
+  if (save) {
+    G.p.perks = Object.assign({}, save.perks); G.p.maxHp = save.maxHp; G.p.potions = save.potions;
+    Object.assign(G.stats, save.stats, { combo: 0, comboT: 0 });
+  }
+  beginAct(save ? save.act : 0);
+}
+function beginAct(i) {
+  const p = G.p;
+  Object.assign(G, { act: i, wave: 0, en: [], proj: [], zones: [], hz: [], fx: [], parts: [], nums: [], groups: [], pending: [], cleared: false, tokens: { m: 0, r: 0 } });
+  p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.hp = p.maxHp; p.mom = 0; p.awaken = 0; p.cd = [0, 0, 0]; p.dodges = maxDodges();
+  p.potions = Math.max(p.potions, 3); p.lastOath = pk('last') > 0; p.crit = false;
+  setTheme(ACTS[i].theme);
+}
+const isCkptWave = i => i === 4 || !!ACTS[G.act].waves[i].boss;   // 막 시작·중간(웨이브 5)·보스전 직전
+function checkpoint() {
+  const p = G.p;
+  return { act: G.act, wave: isCkptWave(G.wave) ? G.wave : 0, perks: Object.assign({}, p.perks), maxHp: p.maxHp, potions: p.potions, stats: Object.assign({}, G.stats) };
+}
+
+// ---------- 공용 ----------
+const alive = () => G.en.filter(e => e.st !== 'dead' && e.st !== 'spawn');
+function nearest(from, maxD, filter) {
+  let best = null, bd = maxD;
+  for (const e of G.en) { if (e.st === 'dead' || e.st === 'spawn' || (filter && !filter(e))) continue; const d = dist(from, e); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+function addFx(o) { o.t = 0; G.fx.push(o); }
+function addLightFx(x, y, r, col, a, dur) { addFx({ k: 'light', x, y, r, col, a, dur }); }
+function addText(x, y, txt, col, big) { addFx({ k: 'text', x, y, txt, col, big, dur: big ? 1.0 : .8 }); }
+function addNum(x, y, v, k) { if (k === 'n' && !settings.nums) return; G.nums.push({ x: x + rand(-.3, .3), y: y + rand(-.3, .3), v, k, t: 0 }); }
+function burst(x, y, n, col, spd = 4, up = 4) {
+  for (let i = 0; i < n; i++) { const a = rand(0, TAU), s = rand(.3, 1) * spd;
+    G.parts.push({ x, y, z: rand(.3, 1), vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(.5, 1) * up, life: 0, max: rand(.35, .8), col, size: rand(2, 4) }); }
+}
+function hitstop(s) { G.hitstop = Math.max(G.hitstop, s); }
+function shake(v) { if (settings.shake) view.shake = Math.max(view.shake, v); }
+function hbuzz(p) { if (G.buzzed) return; G.buzzed = true; buzz(p); }
+function releaseTok(e) { if (e.tok) { G.tokens[e.tok]--; e.tok = null; } }
+function inArea(e, A, p, m = 0) {
+  const d = dist(e, p);
+  if (A.k === 'circle' || A.k === 'leap') return d <= A.r + .35 + m;
+  if (A.k === 'line' && !A.proj) { const c = Math.cos(e.face), s = Math.sin(e.face), dx = p.x - e.x, dy = p.y - e.y, al = dx * c + dy * s; return al > -.4 && al < A.r + .4 + m && Math.abs(dy * c - dx * s) < .75 + m * .5; }
+  if (A.k === 'cone') return d <= A.r + .35 + m && (d < .9 || Math.abs(angDiff(e.face, angTo(e, p))) <= A.arc / 2 * Math.PI / 180 + .15);
+  return false;
+}
+function keepIn(o) { o.x = clamp(o.x, -ARENA, ARENA); o.y = clamp(o.y, -ARENA, ARENA); }
+
+// ---------- 플레이어 ----------
+function canAct() {
+  const p = G.p;
+  if (p.st === 'idle' || p.st === 'charge') return true;
+  if (p.st === 'atk') return p.t >= p.hit.st * .5;       // 콤보 중 스킬 캔슬
+  if (p.st === 'dodge') return p.t >= .22;
+  return false;
+}
+function spd() { return G.p.awaken > 0 ? 1.3 : 1; }
+// 자동 조준: 이동 입력 방향 ±50° 안의 가까운 적 > 가장 가까운 적 > 입력 방향
+function autoFace(range) {
+  const p = G.p, mv = moveVec();
+  let tgt = null;
+  if (mv.m > 0) { const ia = Math.atan2(mv.y, mv.x); tgt = nearest(p, range, e => Math.abs(angDiff(ia, angTo(p, e))) < .87); }
+  if (!tgt) tgt = nearest(p, range);
+  if (tgt) p.face = angTo(p, tgt); else if (mv.m > 0) p.face = Math.atan2(mv.y, mv.x);
+  return tgt;
+}
+function startLight() {
+  const p = G.p, idx = p.comboWin > 0 || p.st === 'atk' ? (p.combo + 1) % 4 : 0;
+  p.combo = idx; p.st = 'atk'; p.t = 0; p.hit = P_HITS[idx]; p.hitDone = false; p.queued = false; p.comboWin = 0;
+  autoFace(3.2); sfx('swing');
+}
+function execTarget() { return nearest(G.p, 2.6, e => e.st === 'broken'); }
+function pressAttack() {
+  const p = G.p;
+  const ex = execTarget();
+  if (ex && (canAct() || p.st === 'atk')) { startExec(ex); return; }
+  p.holdT = 0;
+  if (p.st === 'idle' || (p.st === 'dodge' && p.t >= .3)) startLight();
+  else if (p.st === 'atk') p.queued = true;
+}
+function releaseAttack() {
+  const p = G.p; p.holdT = -1;
+  if (p.st === 'charge') {
+    if (p.chargeLv >= 1) { p.st = 'heavy'; p.t = 0; p.hit = HEAVY[p.chargeLv]; p.hitDone = false; p.sarmor = p.chargeLv === 2; autoFace(3.6); sfx('swing'); }
+    else p.st = 'idle';
+    p.chargeLv = 0;
+  }
+}
+function parryWindow() {
+  const p = G.p;
+  const win = .25 + .07 * pk('parry');
+  for (const e of G.en) if (e.st === 'wind' && e.atk.par && !e.atk.proj && e.atk.wind - e.t <= win && inArea(e, e.atk, p, .4)) return true;
+  for (const b of G.proj) {
+    if (b.friendly || !b.par) continue;
+    const dx = p.x - b.x, dy = p.y - b.y, sp = Math.hypot(b.vx, b.vy), along = (dx * b.vx + dy * b.vy) / sp;
+    const lat = Math.abs(dx * b.vy - dy * b.vx) / sp;
+    if (along > -.3 && lat < .8 && (along - .5) / sp <= win) return true;
+  }
+  return false;
+}
+function pressDodge() {
+  const p = G.p;
+  if (p.st === 'dead' || p.st === 'exec' || p.st === 'parry') return;
+  if (p.st === 'skill' && (p.skill.k === 'ult' || p.skill.k === 'counter' || (p.skill.k === 'dash' && p.t < p.skill.dur))) return;
+  if (p.st === 'hurt' && p.t < .2) return;
+  if (parryWindow()) { p.st = 'parry'; p.t = 0; p.holdT = -1; return; }   // 회피 버튼에 통합된 패링
+  if (p.dodges <= 0) return;
+  p.dodges--; p.holdT = -1; p.chargeLv = 0;
+  const mv = moveVec(); let a;
+  if (mv.m > 0) a = Math.atan2(mv.y, mv.x);
+  else { const n = nearest(p, 6); a = n ? angTo(n, p) : p.face + Math.PI; }
+  p.ddx = Math.cos(a); p.ddy = Math.sin(a); p.st = 'dodge'; p.t = 0; p.iframe = .3; p.dodgeAt = G.t; p.perfectUsed = false; p.trailN = 0;
+  sfx('dodge');
+}
+function perfectDodge() {
+  const p = G.p; if (p.perfectUsed) return; p.perfectUsed = true;
+  G.slowT = .5; p.crit = true; gainMom(15); G.stats.perfect++;
+  addText(p.x, p.y, '완벽 회피', '#9fd4ff', true); addLightFx(p.x, p.y, 4.5, '120,180,255', .7, .5); sfx('perfect'); hbuzz(25);
+}
+function gainMom(v) { const p = G.p; const was = p.mom; v *= 1 + .3 * pk('mom'); p.mom = Math.min(100, p.mom + v); if (was < 100 && p.mom >= 100) { addText(p.x, p.y, '기세 최대', '#ffd23f', true); buzz([20, 40, 20]); } }
+
+function useSkill(i, aim) {
+  const p = G.p, S = SKILLS[i];
+  if (!canAct()) return;
+  if (p.cd[i] > 0 || p.mom < S.cost - .01) { buzz(8); return; }
+  p.mom -= S.cost; p.cd[i] = skillCd(i); p.holdT = -1; p.chargeLv = 0; p.st = 'skill'; p.t = 0; sfx('skill');
+  if (i === 0) {
+    let a, len = 5;
+    if (aim) a = Math.atan2(aim.y, aim.x);
+    else { const n = nearest(p, 7); if (n) { a = angTo(p, n); len = clamp(dist(p, n) + 1, 2, 6); } else a = p.face; }
+    p.face = a; p.iframe = .26;
+    p.skill = { k: 'dash', dur: .22, rec: .22, dx: Math.cos(a), dy: Math.sin(a), sp: len / .22, hit: new Set(), sw: ++G.swId };
+  } else if (i === 1) {
+    p.skill = pk('whirl') ? { k: 'whirl', dur: 1.05, rec: .1, ticks: [.12, .37, .62, .87], ti: 0, R: 1.3 } : { k: 'whirl', dur: .95, rec: .1, ticks: [.12, .42, .72], ti: 0, R: 1 }; p.sarmor = true;
+  } else {
+    p.skill = { k: 'stance', dur: 1.0, rec: 0 }; addFx({ k: 'ring', x: p.x, y: p.y, r0: 1.4, r1: .6, dur: .3, col: '#ffd23f' });
+  }
+}
+function useUlt() {
+  const p = G.p; if (p.mom < 100 || !canAct()) { if (p.mom < 100) buzz(8); return; }
+  p.mom = 0; p.awaken = 8 + 3 * pk('awk'); p.st = 'skill'; p.t = 0; p.iframe = 1.0; p.holdT = -1; p.chargeLv = 0;
+  p.skill = { k: 'ult', dur: .9, rec: .15, done: false }; autoFace(5); sfx('skill'); addText(p.x, p.y, '각성', '#ffd23f', true);
+}
+function usePotion() {
+  const p = G.p; if (p.potions <= 0 || p.potCd > 0 || p.st === 'dead' || p.hp >= p.maxHp) { buzz(8); return; }
+  p.potions--; p.potCd = 1; p.hp = Math.min(p.maxHp, p.hp + p.maxHp * .35);
+  addFx({ k: 'ring', x: p.x, y: p.y, r0: .4, r1: 1.6, dur: .5, col: '#7dffb0' }); burst(p.x, p.y, 14, '#7dffb0', 1.5, 5); sfx('potion');
+}
+function startExec(e) {
+  const p = G.p; p.st = 'exec'; p.t = 0; p.execE = e; p.iframe = 1; p.holdT = -1; p.chargeLv = 0;
+  const a = angTo(e, p); p.ex0 = p.x; p.ey0 = p.y; p.ex1 = e.x + Math.cos(a) * 1.1; p.ey1 = e.y + Math.sin(a) * 1.1; p.done = false;
+  e.execLock = true; G.slowT = .35;
+}
+// 플레이어 공격 판정
+function swingHit(H, sw, opts = {}) {
+  const p = G.p; let n = 0;
+  for (const e of G.en) {
+    if (e.st === 'dead' || e.st === 'spawn') continue;
+    const d = dist(p, e);
+    if (d > H.r + e.T.r) continue;
+    if (H.arc < 360 && d > .8 && Math.abs(angDiff(p.face, angTo(p, e))) > H.arc / 2 * Math.PI / 180 + .2) continue;
+    dealDamage(e, H.dmg, H.brk, { kb: H.kb, heavy: H.heavy || opts.heavy, stun: H.stun, mom: opts.mom ?? 3, sw, hs: opts.hs ?? (H.heavy ? .07 : .03) });
+    n++;
+  }
+  addFx({ k: 'slash', x: p.x, y: p.y, a: p.face, r: H.r, arc: H.arc, dur: .22, col: p.awaken > 0 ? '#ffd23f' : '#ff7a3a', heavy: H.heavy || opts.heavy });
+  return n;
+}
+
+function updatePlayer(dt) {
+  const p = G.p;
+  p.t += dt; p.iframe = Math.max(0, p.iframe - dt); p.potCd = Math.max(0, p.potCd - dt); p.flash = Math.max(0, p.flash - dt);
+  for (let i = 0; i < 3; i++) p.cd[i] = Math.max(0, p.cd[i] - dt);
+  if (p.dodges < maxDodges()) { p.dodgeRe += dt; if (p.dodgeRe >= 1.5) { p.dodges++; p.dodgeRe = 0; } }
+  if (p.awaken > 0) p.awaken -= dt;
+  if (p.comboWin > 0) p.comboWin -= dt;
+  if (G.t - p.lastHitT > 8 && p.mom > 0 && p.mom < 100) p.mom = Math.max(0, p.mom - 6 * dt);
+  p.x += p.kx * dt; p.y += p.ky * dt; const dec = Math.pow(.002, dt); p.kx *= dec; p.ky *= dec;
+  if (p.st === 'dead') return;
+
+  // 길게 누르면 차지로 전환
+  if (input.held.atk && p.holdT >= 0) {
+    p.holdT += dt;
+    if (p.holdT > .25 && (p.st === 'idle' || (p.st === 'atk' && p.t >= p.hit.st + p.hit.ac))) { p.st = 'charge'; p.t = 0; p.chargeLv = 0; }
+  }
+  const mv = moveVec(), as = spd();
+  switch (p.st) {
+    case 'idle': {
+      if (mv.m > 0) { const s = 5.2 * mv.m; p.x += mv.x * s * dt; p.y += mv.y * s * dt; p.face = Math.atan2(mv.y, mv.x); p.walk += dt * s; }
+      break;
+    }
+    case 'atk': {
+      const H = p.hit, t = p.t * as;
+      if (t < H.st + H.ac) { const k = H.lunge / (H.st + H.ac); p.x += Math.cos(p.face) * k * dt * as; p.y += Math.sin(p.face) * k * dt * as; }
+      if (!p.hitDone && t >= H.st) {
+        p.hitDone = true; swingHit(H, ++G.swId, { mom: 3 });
+        if (p.combo === 3 && pk('wave')) { const c = Math.cos(p.face), s2 = Math.sin(p.face);
+          G.proj.push({ x: p.x + c * .6, y: p.y + s2 * .6, vx: c * 13, vy: s2 * 13, life: .55, dmg: 14 + 10 * pk('wave'), brk: 10, friendly: true, pierce: true, hit: new Set(), kind: 'crescent' }); }
+      }
+      if (p.queued && t >= H.st + H.ac + H.rc * .45) { startLight(); break; }
+      if (t >= H.st + H.ac + H.rc) { p.st = 'idle'; p.comboWin = .35; if (p.combo === 3) p.comboWin = 0; }
+      break;
+    }
+    case 'charge': {
+      const ck = chargeK(), lv = p.holdT >= 1.0 * ck ? 2 : p.holdT >= .5 * ck ? 1 : 0;
+      if (lv > p.chargeLv) { p.chargeLv = lv; sfx('charge'); buzz(lv === 2 ? 25 : 12); if (lv === 2) addFx({ k: 'ring', x: p.x, y: p.y, r0: 2, r1: .5, dur: .25, col: '#ffd23f' }); }
+      p.sarmor = lv === 2;
+      if (mv.m > 0) { p.x += mv.x * 1.3 * dt; p.y += mv.y * 1.3 * dt; }
+      autoFace(4);
+      if (!input.held.atk) releaseAttack();
+      break;
+    }
+    case 'heavy': {
+      const H = p.hit, t = p.t * as;
+      if (!p.hitDone && t >= H.st) { p.hitDone = true; swingHit(H, ++G.swId, { mom: 6, heavy: 1, hs: H.stun ? .1 : .08 }); shake(H.stun ? 6 : 3); buzz(H.stun ? 35 : 25); if (H.stun) decal(p.x + Math.cos(p.face) * 1.3, p.y + Math.sin(p.face) * 1.3, 'crack', 1); }
+      if (t >= H.st + H.ac + H.rc) { p.st = 'idle'; p.sarmor = false; }
+      break;
+    }
+    case 'dodge': {
+      if (p.t < .3) { const s = 10 * (1 - p.t / .3) * 1.7; p.x += p.ddx * s * dt; p.y += p.ddy * s * dt; }
+      if (pk('trail') && (p.trailN || 0) < 2 && p.t >= .08 + (p.trailN || 0) * .16) { p.trailN = (p.trailN || 0) + 1; G.zones.push({ x: p.x, y: p.y, r: 1.1, t: 0, dur: 2.5, tick: 0, dmg: 3 + 3 * pk('trail'), kind: 'trail' }); }
+      if (p.t >= .4) p.st = 'idle';
+      break;
+    }
+    case 'parry': if (p.t >= .3) p.st = 'idle'; break;
+    case 'hurt': if (p.t >= .3) p.st = 'idle'; break;
+    case 'exec': {
+      const e = p.execE, k = Math.min(1, p.t / .15);
+      p.x = lerp(p.ex0, p.ex1, k); p.y = lerp(p.ey0, p.ey1, k); p.face = angTo(p, e);
+      if (!p.done && p.t >= .4) {
+        p.done = true; e.execLock = false;
+        dealDamage(e, e.T.boss ? e.maxHp * .06 + 40 : Math.max(90, e.maxHp * .45), 0, { exec: 1, heavy: 1, kb: 6, hs: .16, nocrit: 1 });
+        if (pk('chain')) for (const o of G.en) if (o !== e && o.st !== 'dead' && o.st !== 'spawn' && o.st !== 'broken' && dist(o, e) < 4.5) { o.brk -= o.maxBrk * .35 * pk('chain'); if (o.brk <= 0 && o.hp > 0) breakEnemy(o); }
+        if (e.st !== 'dead' && e.st !== 'roar') { e.st = 'stagger'; e.stun = 1; e.t = 0; e.brk = e.maxBrk; }
+        p.hp = Math.min(p.maxHp, p.hp + p.maxHp * .08); gainMom(30); G.stats.exec++;
+        shake(8); buzz([40, 30, 70]); sfx('exec'); burst(e.x, e.y, 30, '#ffb35a', 6, 7);
+        addFx({ k: 'ring', x: e.x, y: e.y, r0: .3, r1: 3, dur: .4, col: '#ffd23f' }); addText(e.x, e.y, '처형', '#ffd23f', true);
+        decal(e.x, e.y, 'scorch', 1.4); decal(e.x, e.y, 'crack', 1.2); addLightFx(e.x, e.y, 5.5, '255,200,90', 1, .5);
+      }
+      if (p.t >= .75) p.st = 'idle';
+      break;
+    }
+    case 'skill': updateSkill(dt, mv); break;
+  }
+  keepIn(p);
+}
+
+function updateSkill(dt, mv) {
+  const p = G.p, S = p.skill;
+  if (S.k === 'dash') {
+    if (p.t < S.dur) {
+      p.x += S.dx * S.sp * dt; p.y += S.dy * S.sp * dt;
+      for (const e of G.en) if (!S.hit.has(e) && e.st !== 'dead' && e.st !== 'spawn' && dist(p, e) < 1.1 + e.T.r) {
+        S.hit.add(e); dealDamage(e, pk('dash') ? 52 : 26, 18, { kb: 5, mom: 0, sw: S.sw, hs: .05 });
+      }
+      if (Math.random() < .8) G.parts.push({ x: p.x, y: p.y, z: .5, vx: rand(-1, 1), vy: rand(-1, 1), vz: 1, life: 0, max: .4, col: '#ff7a3a', size: 3 });
+    }
+  } else if (S.k === 'whirl') {
+    if (mv.m > 0) { p.x += mv.x * 1.6 * dt; p.y += mv.y * 1.6 * dt; }
+    if (S.ti < S.ticks.length && p.t >= S.ticks[S.ti]) {
+      S.ti++; const sw = ++G.swId;
+      for (const e of G.en) {
+        if (e.st === 'dead' || e.st === 'spawn') continue; const d = dist(p, e);
+        if (d < 3.6 * S.R && !e.T.elite) { const a = angTo(e, p), m = Math.min(.7, d - .8); if (m > 0) { e.x += Math.cos(a) * m; e.y += Math.sin(a) * m; } }
+        if (dist(p, e) < 2.5 * S.R + e.T.r) dealDamage(e, 14, 10, { kb: 0, mom: 0, sw, hs: .03 });
+      }
+      addFx({ k: 'ring', x: p.x, y: p.y, r0: 2.5 * S.R, r1: 1.2, dur: .3, col: '#ff7a3a' }); sfx('swing');
+    }
+  } else if (S.k === 'ult') {
+    if (!S.done && p.t >= .5) {
+      S.done = true; const sw = ++G.swId;
+      for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(p, e) < 4.3 + e.T.r) dealDamage(e, 90, 100, { kb: 9, heavy: 1, stun: 1, mom: 0, sw, hs: .2 });
+      G.zones.push({ x: p.x, y: p.y, r: 3.6, t: 0, dur: 6, tick: 0 });
+      addFx({ k: 'ring', x: p.x, y: p.y, r0: .5, r1: 4.6, dur: .5, col: '#ffd23f' }); burst(p.x, p.y, 50, '#ff7a3a', 8, 9);
+      decal(p.x, p.y, 'scorch', 4); decal(p.x, p.y, 'crack', 2.2); addLightFx(p.x, p.y, 8, '255,170,70', 1, .7);
+      shake(10); buzz([30, 40, 80]); sfx('ult');
+    }
+  } else if (S.k === 'counter') {
+    // 반격 연출 중 무적
+  }
+  if (p.t >= S.dur + S.rec) { p.st = 'idle'; p.sarmor = false; p.skill = null; }
+}
+
+function hurtPlayer(dmg, src) {
+  const p = G.p; if (p.st === 'dead') return;
+  if (pk('thorn')) for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(e, p) < 2.6) dealDamage(e, 18 * pk('thorn'), 12, { kb: 4, mom: 0, nocrit: 1, thorn: 1 });
+  p.hp -= dmg; G.stats.dmgTaken += dmg;
+  if (p.hp <= 0 && p.lastOath) { p.lastOath = false; p.hp = 1; p.iframe = 2; G.slowT = .6; addText(p.x, p.y, '마지막 맹세', '#ffd23f', true); addLightFx(p.x, p.y, 6, '255,210,63', 1, .8); sfx('perfect'); } p.mom = Math.max(0, p.mom - 5); p.flash = .25; G.hurtFlash = .35; p.iframe = Math.max(p.iframe, .45);
+  G.stats.combo = 0; addNum(p.x, p.y, dmg, 'hurt'); hbuzz(45); sfx('hurt'); shake(4);
+  if (!p.sarmor && p.st !== 'skill') { p.st = 'hurt'; p.t = 0; p.holdT = -1; p.chargeLv = 0; const a = angTo(src, p); p.kx = Math.cos(a) * 6; p.ky = Math.sin(a) * 6; }
+  if (p.hp <= 0) { p.hp = 0; p.st = 'dead'; p.t = 0; G.endT = 1.6; G.result = false; sfx('pdie'); burst(p.x, p.y, 30, '#ff3b4a', 4, 6); }
+}
+// 적의 공격이 플레이어에게 닿을 때: 자세 > 패링 > 무적(회피) > 피격 순서로 판정
+function resolvePlayerHit(src, dmg, par, proj) {
+  const p = G.p;
+  if (p.st === 'dead') return 'none';
+  if (p.st === 'skill' && p.skill.k === 'stance') { counter(proj ? src.src : src); return 'counter'; }
+  if (p.st === 'skill' && p.skill.k === 'counter') return 'dodge';
+  if (p.st === 'parry' && par) { parrySuccess(proj ? null : src, proj); return 'parry'; }
+  if (p.iframe > 0) { if (p.st === 'dodge' && G.t - p.dodgeAt <= .18) perfectDodge(); return 'dodge'; }
+  hurtPlayer(dmg, proj || src);
+  return 'hit';
+}
+function parrySuccess(e, proj) {
+  const p = G.p;
+  if (proj) { proj.vx *= -1.4; proj.vy *= -1.4; proj.friendly = true; proj.life = 1.2; proj.dmg = Math.max(24, proj.dmg * 1.4) * (pk('reflect') ? 2 : 1); if (pk('reflect')) { proj.pierce = true; proj.hit = new Set(); } }
+  else { releaseTok(e); dealDamage(e, 8, 40, { mom: 0, nocrit: 1 }); if (e.st !== 'broken' && e.st !== 'dead') { e.st = 'stagger'; e.stun = 1.1; e.t = 0; e.atk = null; } }
+  p.crit = true; gainMom(20); G.stats.parry++; p.st = 'idle'; p.iframe = .2;
+  if (pk('pblast')) { const sw = ++G.swId; for (const o of G.en) if (o.st !== 'dead' && o.st !== 'spawn' && dist(o, p) < 3) dealDamage(o, 20 * pk('pblast'), 22 * pk('pblast'), { kb: 5, mom: 0, nocrit: 1, sw }); addFx({ k: 'ring', x: p.x, y: p.y, r0: .5, r1: 3, dur: .3, col: '#fff3b0' }); }
+  const t = proj || e; addText(t.x, t.y, '패링!', '#ffd23f', true);
+  addFx({ k: 'spark', x: (p.x + t.x) / 2, y: (p.y + t.y) / 2, dur: .3 }); addLightFx((p.x + t.x) / 2, (p.y + t.y) / 2, 4.5, '255,240,170', .9, .35); burst((p.x + t.x) / 2, (p.y + t.y) / 2, 16, '#fff3b0', 5, 4);
+  hitstop(.15); shake(3); buzz([20, 30, 40]); sfx('parry');
+}
+function counter(src) {
+  const p = G.p; p.skill = { k: 'counter', dur: .45, rec: 0 }; p.t = 0; p.iframe = .5;
+  const tgt = src && src.T && dist(p, src) < 3.5 ? src : nearest(p, 3.5);
+  if (tgt) { p.face = angTo(p, tgt); dealDamage(tgt, pk('stance') ? 64 : 40, 45, { kb: 6, heavy: 1, stun: 1, mom: 0, nocrit: 1 }); }
+  const sw = ++G.swId;
+  for (const e of G.en) if (e !== tgt && e.st !== 'dead' && e.st !== 'spawn' && dist(p, e) < 2.2) dealDamage(e, 15, 10, { kb: 4, mom: 0, sw });
+  gainMom(15); addText(p.x, p.y, '반격', '#ffd23f', true); addFx({ k: 'ring', x: p.x, y: p.y, r0: .4, r1: 2.4, dur: .3, col: '#ffd23f' });
+  hitstop(.12); shake(4); buzz([20, 20, 40]); sfx('parry'); sfx('heavy');
+}
+
+// ---------- 피해 처리 ----------
+function dealDamage(e, dmg, brk, o = {}) {
+  if (e.st === 'dead' || e.st === 'spawn' || e.st === 'roar') return;
+  const p = G.p, T = e.T;
+  let blocked = false;
+  const front = Math.abs(angDiff(e.face, angTo(e, p))) < 1.1;
+  if (T.guard && front && e.st !== 'broken' && e.st !== 'stagger' && !o.exec && !o.env) {
+    if (o.heavy) brk *= 1.5; else { dmg *= .2; brk *= .5; blocked = true; }
+  }
+  let crit = false;
+  if (!o.env) {
+    dmg *= 1 + .15 * pk('atk'); brk *= 1 + .25 * pk('brk');
+    if (!o.nocrit && !o.dot && (p.crit || Math.random() < .1 * pk('crit'))) { dmg *= 2; crit = true; p.crit = false; }
+    if (p.awaken > 0) brk *= 2;
+  }
+  if (T.boss) brk *= .5;   // 보스는 붕괴 저항
+  if (e.st === 'broken' && !o.exec) dmg *= 1.5;
+  dmg = Math.max(1, Math.round(dmg * rand(.95, 1.05)));
+  e.hp -= dmg; e.flash = .12; e.lastHit = G.t;
+  if (e.st !== 'broken') e.brk -= brk;
+  if (!o.dot) {
+    p.lastHitT = G.t;
+    if (o.mom && o.sw !== p.momSw) { p.momSw = o.sw; gainMom(o.mom); }
+    G.stats.combo++; G.stats.comboT = 2.2; G.stats.maxCombo = Math.max(G.stats.maxCombo, G.stats.combo);
+    if (pk('vamp') && p.st !== 'dead') p.hp = Math.min(p.maxHp, p.hp + pk('vamp'));
+  }
+  addNum(e.x, e.y, dmg, o.exec ? 'exec' : crit ? 'crit' : blocked ? 'block' : 'n');
+  if (!o.dot) { burst(e.x, e.y, blocked ? 6 : o.heavy ? 10 : 5, blocked ? '#cfe3ff' : '#ffb35a', 4, 3); addFx({ k: 'spark', x: e.x, y: e.y, dur: .14, blk: blocked }); }
+  if (o.kb && !(T.elite && e.st === 'wind' && !o.stun)) { const a = angTo(p, e), k = o.kb * (T.boss ? .15 : T.elite ? .35 : blocked ? .4 : 1); e.kx = Math.cos(a) * k; e.ky = Math.sin(a) * k; }
+  if (!o.dot) { hitstop(o.hs || .03); sfx(blocked ? 'block' : o.heavy ? 'heavy' : 'hit', e); hbuzz(o.heavy ? 28 : 10); }
+  // 보스 페이즈 전환
+  if (T.p2 && !e.p2 && e.hp > 0 && e.hp <= e.maxHp * T.p2.at) { enterPhase(e); return; }
+  // 경직: 일반 적은 이동 중 약공격에 움찔, 강공격·기절기는 공격 준비도 끊음 (엘리트는 기절기만, 보스의 도약은 못 끊음)
+  if (e.st === 'move' && !T.elite && !blocked && !o.dot) { e.st = 'stagger'; e.stun = .22; e.t = 0; }
+  if (e.st === 'wind' && e.atk.k !== 'leap' && (o.stun || (o.heavy && !T.elite && !blocked))) { releaseTok(e); e.st = 'stagger'; e.stun = T.boss ? .4 : .6; e.t = 0; e.atk = null; e.z = 0; }
+  if (e.brk <= 0 && e.st !== 'broken' && e.hp > 0) breakEnemy(e);
+  if (e.hp <= 0) killEnemy(e);
+}
+function breakEnemy(e) {
+  releaseTok(e); e.st = 'broken'; e.t = 0; e.brk = 0; e.atk = null; e.z = 0; e.bdur = (e.T.boss ? 3 : 4) + 1.5 * pk('long');
+  addText(e.x, e.y, '붕괴!', '#ffd23f', true); sfx('break', e); buzz([15, 20, 15]); hitstop(.1);
+  addFx({ k: 'ring', x: e.x, y: e.y, r0: .3, r1: 2, dur: .35, col: '#ffd23f' });
+}
+function killEnemy(e, quiet) {
+  releaseTok(e); e.st = 'dead'; e.t = 0; e.atk = null; e.z = 0; if (!quiet) { G.stats.kills++; if (!e.T.boss) sfx('die', e, e.T.elite ? 1.4 : 1); }
+  burst(e.x, e.y, e.T.elite ? 60 : 22, '#8d8392', 3, 5); burst(e.x, e.y, 10, '#ff7a3a', 3, 6);
+  decal(e.x, e.y, 'ash', e.T.elite ? 1.8 : .9); addLightFx(e.x, e.y, e.T.elite ? 5 : 3, '255,130,60', .6, .4);
+  if (e.T.boss) {
+    // 보스가 쓰러지면 남은 졸개도 함께 무너짐
+    for (const o of G.en) if (o !== e && o.st !== 'dead') killEnemy(o, true);
+    G.groups = []; G.pending = []; G.hz = []; G.proj = G.proj.filter(b => b.friendly);
+    G.slowT = 1.2; shake(12); buzz([60, 40, 120]); sfx('ult');
+    addText(e.x, e.y, '격파', '#ffd23f', true); burst(e.x, e.y, 80, '#ffb35a', 7, 9);
+    decal(e.x, e.y, 'scorch', 3); addLightFx(e.x, e.y, 9, '255,200,90', 1, 1.2);
+  }
+}
+function enterPhase(e) {
+  const P = e.T.p2;
+  releaseTok(e); e.p2 = true; e.atks = P.atk; e.spdMul = P.spd || 1; e.rec0 = P.rec; e.next = null;
+  e.st = 'roar'; e.t = 0; e.atk = null; e.z = 0; e.roared = false; e.brk = e.maxBrk; e.execLock = false;
+  addText(e.x, e.y, P.msg, '#ff5a3a', true); showBanner(P.msg, e.T.name); sfx('break'); shake(6); buzz([30, 30, 60]);
+}
+
+// ---------- 적 ----------
+function spawnEnemy(type, near) {
+  const T = ETYPES[type], p = G.p, A = ACTS[G.act]; let x, y, tries = 0;
+  const c = near || p, d0 = near ? 1.4 : T.boss ? 6 : 6, d1 = near ? 2.6 : T.boss ? 7 : 8.5;
+  do { const a = rand(0, TAU), d = rand(d0, d1); x = c.x + Math.cos(a) * d; y = c.y + Math.sin(a) * d; tries++; }
+  while ((Math.abs(x) > ARENA - .5 || Math.abs(y) > ARENA - .5) && tries < 30);
+  x = clamp(x, -ARENA + .5, ARENA - .5); y = clamp(y, -ARENA + .5, ARENA - .5);
+  const hp = Math.round(T.hp * (T.boss ? 1 : A.hp));
+  G.en.push({ id: ++eid, type, T, x, y, hp, maxHp: hp, brk: T.brk, maxBrk: T.brk, st: 'spawn', t: 0, cd: rand(.6, 1.6),
+    face: angTo({ x, y }, p), atk: null, tok: null, kx: 0, ky: 0, flash: 0, orbit: Math.random() < .5 ? 1 : -1, lastHit: -9, walk: rand(0, 9), held: 0,
+    dmgMul: T.boss ? 1 : A.dmg, cdMul: T.boss ? 1 : A.cd, atks: T.atk, bdur: 4, z: 0, minion: !!near });
+  burst(x, y, 16, '#ff7a3a', 2, 5); if (!T.boss) sfx('spawn', { x, y });
+  if (T.boss) { G.en[G.en.length - 1].cd = 1.6; addLightFx(x, y, 6, '255,120,60', 1, 1); shake(5); }
+}
+function turn(e, a, rate, dt) { const d = angDiff(e.face, a); e.face += clamp(d, -rate * dt, rate * dt); }
+function emove(e, a, s, dt) { e.x += Math.cos(a) * s * dt; e.y += Math.sin(a) * s * dt; e.walk += s * dt; }
+function startWind(e, A) {
+  e.st = 'wind'; e.t = 0; e.atk = A; e.combo = A.combo || 1; e.z = 0;
+  if (A.k === 'leap') { e.tx = G.p.x; e.ty = G.p.y; }
+  sfxTel(e, A);
+  if (!onScreen(e.x, e.y, 0)) buzz(12);   // 화면 밖 위협은 짧은 진동으로 알림
+}
+const minions = boss => G.en.filter(o => o !== boss && o.st !== 'dead').length;
+function pickAtk(e, d) {
+  const L = e.atks.filter(A => A.w && (!A.rmin || d >= A.rmin) && (A.k !== 'summon' || ((e.sumCd || 0) <= 0 && minions(e) < A.max)));
+  if (!L.length) return e.atks.find(A => A.w && !A.rmin) || e.atks[0];
+  let r = Math.random() * L.reduce((s, A) => s + A.w, 0);
+  for (const A of L) { r -= A.w; if (r <= 0) return A; }
+  return L[0];
+}
+// 보스: 토큰 없이 자기 차례를 고르고, 근접 공격은 사거리까지 다가감
+function bossThink(e, d, a, dt) {
+  const T = e.T, sp = T.spd * (e.spdMul || 1);
+  e.bcd = (e.bcd || 0) - dt; e.sumCd = (e.sumCd || 0) - dt;
+  const bl = e.atks.find(A => A.k === 'blink');
+  if (bl && d < bl.near && e.bcd <= 0) { e.bcd = 4.5; e.next = null; startWind(e, bl); return; }
+  if (!e.next) { e.next = pickAtk(e, d); e.held = 0; }
+  const A = e.next, ready = e.cd <= 0; e.held += dt;
+  if (T.ranged) {
+    if (d < 4.5) emove(e, a + Math.PI, sp * .8, dt); else if (d > 8) emove(e, a, sp, dt); else emove(e, a + Math.PI / 2 * e.orbit, sp * .4, dt);
+    if (ready) { e.next = null; startWind(e, A); }
+    return;
+  }
+  if (A.rmin && d < A.rmin) { e.next = null; return; }
+  if (A.rmax && d > A.rmax) { emove(e, a, sp, dt); if (e.held > 2.5) e.next = null; return; }
+  if (!ready) { emove(e, a + Math.PI / 2 * e.orbit, sp * .3, dt); return; }
+  e.next = null; startWind(e, A);
+}
+
+function updateEnemy(e, dt) {
+  const p = G.p, T = e.T;
+  e.t += dt; e.flash = Math.max(0, e.flash - dt);
+  e.x += e.kx * dt; e.y += e.ky * dt; const dec = Math.pow(.0008, dt); e.kx *= dec; e.ky *= dec;
+  if (e.cd > 0) e.cd -= dt;
+  if (e.st !== 'broken' && e.st !== 'dead' && G.t - e.lastHit > 3) e.brk = Math.min(e.maxBrk, e.brk + e.maxBrk * .1 * dt);
+  const d = dist(e, p), a = angTo(e, p);
+  switch (e.st) {
+    case 'dead': if (e.t > .7) e.remove = true; return;
+    case 'spawn': turn(e, a, 6, dt); if (e.t > .7) { e.st = 'move'; e.t = 0; } return;
+    case 'stagger': if (e.t >= e.stun) { e.st = 'move'; e.t = 0; } return;
+    case 'broken': if (e.t >= e.bdur && !e.execLock) { e.st = 'move'; e.t = 0; e.brk = e.maxBrk; } return;
+    case 'recover': if (e.t >= e.rec) { e.st = 'move'; e.t = 0; } return;
+    case 'roar': {
+      if (!e.roared && e.t >= .35) {
+        e.roared = true; shake(9); sfx('roar', e);
+        addFx({ k: 'ring', x: e.x, y: e.y, r0: .5, r1: 5, dur: .45, col: '#ff5a3a' }); addLightFx(e.x, e.y, 7, '255,90,50', 1, .6);
+        if (d < 4.5) { p.kx = Math.cos(a) * 10; p.ky = Math.sin(a) * 10; }   // 플레이어를 밀어냄
+      }
+      if (e.t >= 1.3) { e.st = 'move'; e.t = 0; e.cd = .3; }
+      return;
+    }
+    case 'wind': {
+      const A = e.atk, track = A.proj || A.k === 'volley' ? .7 : .5;
+      if (A.k === 'leap') {
+        const f = e.t / A.wind;
+        if (f < .5) { e.tx = clamp(p.x, -ARENA + .5, ARENA - .5); e.ty = clamp(p.y, -ARENA + .5, ARENA - .5); turn(e, angTo(e, { x: e.tx, y: e.ty }), 8, dt); }
+        if (f >= .55) { const k = Math.min(1, dt * 14); e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; e.z = Math.sin(Math.PI * clamp((f - .55) / .45, 0, 1)); }
+      } else if (e.t < A.wind * track && A.k !== 'ring') turn(e, a, A.proj || A.k === 'volley' ? 5 : 3.5, dt);
+      if (e.t >= A.wind) {
+        e.z = 0; strike(e, A);
+        if (e.st !== 'wind') return;                    // 반격·자폭 등으로 상태가 바뀐 경우
+        if (--e.combo > 0) {                            // 연속 공격: 준비 시간을 줄여 다시
+          if (e.combo === 1 && A.fin) { e.atk = A.fin; e.t = 0; } else e.t = A.wind * .3;
+        } else {
+          const base = e.atks.includes(A) ? A : e.atks.find(x => x.fin === A) || A;
+          e.st = 'recover'; e.t = 0; e.rec = A.k === 'blink' ? .15 : e.rec0 || (T.boss ? .45 : .55); e.atk = null; releaseTok(e);
+          e.cd = (base.cd || 1) * rand(.8, 1.2) * (e.cdMul || 1);
+          if (A.k === 'summon') e.sumCd = 12;
+        }
+      }
+      return;
+    }
+  }
+  // move
+  if (p.st === 'dead') { emove(e, a + Math.PI, .5, dt); return; }
+  turn(e, a, 6, dt);
+  if (T.role === 'b') { bossThink(e, d, a, dt); return; }
+  if (T.role === 'm') {
+    let A = T.atk[0];
+    if (T.atk.length > 1) A = d < 2.6 && (e.pick ?? (e.pick = Math.random())) < .45 ? T.atk[0] : T.atk[1];
+    if (!e.tok && !T.notok && e.cd <= 0 && G.tokens.m < 2) { e.tok = 'm'; G.tokens.m++; e.held = 0; }
+    if (e.tok || (T.notok && e.cd <= 0)) {
+      e.held += dt;
+      if (d > A.r * .8) emove(e, a, T.spd, dt);
+      else { e.pick = undefined; startWind(e, A); }
+      if (e.held > 5) { releaseTok(e); e.cd = 1; }      // 너무 오래 쥐면 토큰 반납
+    } else {
+      // 토큰이 없으면 거리를 두고 맴돌며 위협
+      const rad = d > 3.8 ? 1 : d < 2.8 ? -1 : 0, tan = a + Math.PI / 2 * e.orbit;
+      e.x += (Math.cos(a) * rad + Math.cos(tan) * .6) * T.spd * .55 * dt; e.y += (Math.sin(a) * rad + Math.sin(tan) * .6) * T.spd * .55 * dt; e.walk += T.spd * .5 * dt;
+    }
+  } else {
+    const vis = onScreen(e.x, e.y, -24);
+    if (d < 4.5) emove(e, a + Math.PI, T.spd, dt);
+    else if (d > 7.5 || !vis) emove(e, a, T.spd, dt);
+    else { const tan = a + Math.PI / 2 * e.orbit; emove(e, tan, T.spd * .3, dt); }
+    // 화면 밖에서는 원거리 공격 금지
+    if (e.cd <= 0 && !e.tok && G.tokens.r < 1 && vis && d < 9.5) { e.tok = 'r'; G.tokens.r++; startWind(e, T.atk[0]); }
+  }
+}
+function shoot(e, ang, spd, dmg, par, kind) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  G.proj.push({ x: e.x + c * .6, y: e.y + s * .6, vx: c * spd, vy: s * spd, life: kind === 'arrow' ? 1.1 : 2.6, dmg, src: e, friendly: false, checked: false, par, kind });
+}
+function fireRing(e, n, spd, dmg, par) { const o = rand(0, TAU); for (let i = 0; i < n; i++) shoot(e, o + i / n * TAU, spd, dmg, par, 'fire'); sfx('fire', e); }
+function strike(e, A) {
+  const p = G.p, dmg = A.dmg * (e.dmgMul || 1);
+  switch (A.k) {
+    case 'volley': {
+      const sp = (A.spread || 0) * Math.PI / 180;
+      for (let i = 0; i < A.n; i++) shoot(e, e.face + (A.n > 1 ? (i / (A.n - 1) - .5) * sp : 0), A.speed, dmg, A.par, 'fire');
+      sfx('fire', e); return;
+    }
+    case 'ring': fireRing(e, A.n, A.speed, dmg, A.par); addLightFx(e.x, e.y, 4, '255,120,60', .8, .4); return;
+    case 'mark': {
+      for (let i = 0; i < A.n; i++) {
+        const a = rand(0, TAU), r = i === 0 ? 0 : rand(1.6, 4);
+        addHazard(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, A.r, A.delay + i * .06, dmg, 'curse');
+      }
+      sfx('curse', e); return;
+    }
+    case 'blink': {
+      burst(e.x, e.y, 20, '#c77dff', 3, 4); addLightFx(e.x, e.y, 3, '176,92,255', .8, .4);
+      let x, y, tries = 0;
+      do { const a = rand(0, TAU), r = rand(6, 8); x = p.x + Math.cos(a) * r; y = p.y + Math.sin(a) * r; } while ((Math.abs(x) > ARENA - 1 || Math.abs(y) > ARENA - 1) && ++tries < 30);
+      e.x = clamp(x, -ARENA + 1, ARENA - 1); e.y = clamp(y, -ARENA + 1, ARENA - 1); e.face = angTo(e, p);
+      burst(e.x, e.y, 20, '#c77dff', 3, 4); sfx('blink', e); return;
+    }
+    case 'summon': {
+      for (const t of A.sum) spawnEnemy(t, e);
+      addFx({ k: 'ring', x: e.x, y: e.y, r0: .5, r1: 3, dur: .4, col: '#c77dff' }); sfx('blink', e); return;
+    }
+  }
+  if (A.proj) { shoot(e, e.face, 12, dmg, 1, 'arrow'); sfx('arrow', e); return; }
+  if (A.k === 'line') {
+    // 돌진: 판정은 출발 위치 기준, 그다음 끝까지 이동
+    const hit = inArea(e, A, p), x0 = e.x, y0 = e.y, L = Math.max(0, A.r - .6);
+    e.x += Math.cos(e.face) * L; e.y += Math.sin(e.face) * L; keepIn(e);
+    addFx({ k: 'dashline', x0, y0, x1: e.x, y1: e.y, dur: .25, col: A.par ? '#ffe7a0' : '#ff5a5a' });
+    burst(e.x, e.y, 8, '#a89a8c', 3, 3); sfx('eswing', e);
+    if (hit) resolvePlayerHit(e, dmg, A.par, null);
+    return;
+  }
+  if (A.lunge) { e.x += Math.cos(e.face) * A.lunge; e.y += Math.sin(e.face) * A.lunge; }
+  const round = A.k === 'circle' || A.k === 'leap';
+  addFx({ k: 'slash', x: e.x, y: e.y, a: e.face, r: A.r, arc: round ? 360 : A.arc, dur: .2, col: A.par ? '#ffe7a0' : '#ff5a5a', heavy: round });
+  if (round) { shake(A.boom ? 4 : 5); burst(e.x, e.y, 20, A.boom ? '#ff7a3a' : '#a89a8c', 5, 4); decal(e.x, e.y, 'crack', A.r * .8); decal(e.x, e.y, 'scorch', A.r * .6); }
+  if (A.boom) { addLightFx(e.x, e.y, 4, '255,120,40', 1, .45); sfx('boom', e); }
+  else if (round) sfx('slam', e, A.k === 'leap' || e.T.boss ? 1.4 : 1);
+  else sfx('eswing', e);
+  if (inArea(e, A, p)) resolvePlayerHit(e, dmg, A.par, null);
+  if (A.after && e.st !== 'dead') fireRing(e, 10, 6.5, 18 * (e.dmgMul || 1), 1);
+  if (A.boom && e.st !== 'dead') killEnemy(e, true);
+}
+
+function updateProj(dt) {
+  const p = G.p;
+  for (const b of G.proj) {
+    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    if (Math.abs(b.x) > ARENA + 2 || Math.abs(b.y) > ARENA + 2) b.life = 0;
+    if (b.friendly) {
+      for (const e of G.en) {
+        if (e.st === 'dead' || e.st === 'spawn' || (b.hit && b.hit.has(e)) || dist(b, e) >= .5 + e.T.r) continue;
+        dealDamage(e, b.dmg, b.brk ?? 20, { kb: b.pierce ? 1.5 : 3, mom: 0, nocrit: 1 });
+        if (b.pierce) b.hit.add(e); else { b.life = 0; break; }
+      }
+    } else if (!b.checked && dist(b, p) < (b.kind === 'fire' ? .6 : .55)) {
+      b.checked = true;
+      const r = resolvePlayerHit(b, b.dmg, b.par, b);
+      if (r === 'hit' || r === 'counter') b.life = 0;
+    }
+  }
+  G.proj = G.proj.filter(b => b.life > 0);
+}
+function updateZones(dt) {
+  for (const z of G.zones) {
+    z.t += dt; z.tick -= dt;
+    if (z.tick <= 0) { z.tick = .5; for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(z, e) < z.r) dealDamage(e, z.dmg || 6, 3, { dot: 1, nocrit: 1 }); }
+    if (Math.random() < (z.kind === 'trail' ? .25 : .5)) { const a = rand(0, TAU), r = rand(0, z.r); G.parts.push({ x: z.x + Math.cos(a) * r, y: z.y + Math.sin(a) * r, z: 0, vx: 0, vy: 0, vz: rand(1, 2.5), life: 0, max: .9, col: z.kind === 'trail' || Math.random() < .5 ? '#ff7a3a' : '#c77dff', size: 2.5 }); }
+  }
+  G.zones = G.zones.filter(z => z.t < z.dur);
+}
+// 바닥 위험 지대: 표식이 차오르면 터짐 (언제나 빨강 = 패링 불가)
+function addHazard(x, y, r, delay, dmg, kind) { if (kind !== 'curse') sfx('hzw_' + kind, { x, y }); G.hz.push({ x: clamp(x, -ARENA + .3, ARENA - .3), y: clamp(y, -ARENA + .3, ARENA - .3), r, t: 0, wind: delay, dmg, kind, done: false }); }
+const HZ_COL = { curse: '#c77dff', lava: '#ff7a3a', shard: '#bfe0ff' };
+function updateHazards(dt) {
+  const p = G.p;
+  for (const h of G.hz) {
+    h.t += dt;
+    if (h.done || h.t < h.wind) continue;
+    h.done = true;
+    burst(h.x, h.y, 14, HZ_COL[h.kind], 4, h.kind === 'lava' ? 8 : 5); decal(h.x, h.y, 'scorch', h.r * .7);
+    addLightFx(h.x, h.y, h.r + 1.5, h.kind === 'shard' ? '190,220,255' : h.kind === 'curse' ? '200,120,255' : '255,120,40', .9, .35); sfx('hz_' + h.kind, h); shake(2);
+    if (dist(h, p) < h.r + .3) resolvePlayerHit(h, h.dmg, 0, null);
+    if (h.kind !== 'curse') for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(h, e) < h.r) dealDamage(e, 18, 8, { env: 1, dot: 1, nocrit: 1 });
+  }
+  G.hz = G.hz.filter(h => h.t < h.wind + .35);
+}
+// 막마다 다른 환경 위험
+function updateEnv(dt) {
+  const env = ACTS[G.act].env, p = G.p;
+  if (!env || p.st === 'dead' || !G.en.some(e => e.st !== 'dead' && e.st !== 'spawn')) return;
+  if ((G.envT -= dt) > 0) return;
+  const dm = ACTS[G.act].dmg;
+  if (env === 'lava') {
+    G.envT = rand(5.5, 8);
+    for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = i === 0 ? rand(0, 1.2) : rand(2.2, 4.5); addHazard(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 1.3, 1.4 + i * .15, 16 * dm, 'lava'); }
+  } else {
+    G.envT = rand(7, 10); addHazard(p.x, p.y, 1.7, 1.5, 18 * dm, 'shard');
+  }
+}
+// 서로 겹치지 않게 밀어냄
+function separate() {
+  const L = G.en.filter(e => e.st !== 'dead'), p = G.p;
+  for (let i = 0; i < L.length; i++) {
+    const a = L[i];
+    for (let j = i + 1; j < L.length; j++) {
+      const b = L[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .01, m = a.T.r + b.T.r;
+      if (d < m) { const k = (m - d) / 2 / d; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; }
+    }
+    if (p.st !== 'dodge' && p.st !== 'exec' && !(p.st === 'skill' && p.skill.k === 'dash') && !a.z) {
+      const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || .01, m = a.T.r + .35;
+      if (d < m) { const k = (m - d) / d; a.x += dx * k * .8; a.y += dy * k * .8; p.x -= dx * k * .2; p.y -= dy * k * .2; }
+    }
+    keepIn(a);
+  }
+}
+
+// ---------- 웨이브 ----------
+const curWave = () => ACTS[G.act].waves[G.wave];
+function startWave(i) {
+  const W = ACTS[G.act].waves[i], p = G.p;
+  G.wave = i; G.groups = W.g.map(g => g.slice()); G.pending = G.groups.shift(); G.spawnT = 1.4; G.cleared = false; G.envT = 5; G.reT = 14;
+  if (W.boss) showBanner(ETYPES[W.boss].name, W.sub); else showBanner(`웨이브 ${i + 1}`, W.sub);
+  if (pk('start')) p.mom = Math.max(p.mom, MOM_BAR);
+  if (isCkptWave(i) && G.mode === 'play') saveRun();   // 중간·보스전 직전 체크포인트
+  sfx('wave');
+}
+function waveLeft() { return G.en.filter(e => e.st !== 'dead').length + G.pending.length + G.groups.reduce((s, g) => s + g.length, 0); }
+function updateWaves(dt) {
+  if (G.pending.length) { G.spawnT -= dt; if (G.spawnT <= 0) { spawnEnemy(G.pending.shift()); G.spawnT = .3; } return; }
+  if (G.endT > 0 || G.p.st === 'dead') return;
+  const n = G.en.filter(e => e.st !== 'dead').length, boss = G.en.some(e => e.T.boss && e.st !== 'dead');
+  if (boss) G.reT -= dt;   // 보스전 증원은 시간 간격으로
+  if (G.groups.length && (boss ? G.reT <= 0 && n <= 2 : n <= 2)) { G.reT = 16; G.pending = G.groups.shift(); G.spawnT = .8; addText(G.p.x, G.p.y, '증원', '#ff9a6a'); sfx('reinf'); return; }
+  if (n || G.groups.length) return;
+  if (!G.cleared) {
+    G.cleared = true; G.nextT = 1.6; G.hz = [];
+    const p = G.p, h = .2 + .12 * pk('heal'); p.hp = Math.min(p.maxHp, p.hp + p.maxHp * h);
+    showBanner(curWave().boss ? '보스 격파' : '웨이브 클리어', `체력 ${Math.round(h * 100)}% 회복`);
+    if (!curWave().boss) sfx('clear');
+  } else if ((G.nextT -= dt) <= 0) { G.nextT = 99; waveDone(); }
+}
+function applyPerk(id) {
+  const p = G.p; p.perks[id] = (p.perks[id] || 0) + 1;
+  if (id === 'hp') { p.maxHp += 40; p.hp = p.maxHp; }
+  if (id === 'pot') p.potions += 2;
+  if (id === 'dodge') p.dodges = maxDodges();
+  if (id === 'last') p.lastOath = true;
+}
+
+function step(dt) {
+  G.t += dt; G.buzzed = false; G.stats.time += dt;
+  if (G.stats.comboT > 0) { G.stats.comboT -= dt; if (G.stats.comboT <= 0) G.stats.combo = 0; }
+  updatePlayer(dt);
+  for (const e of G.en) updateEnemy(e, dt);
+  G.en = G.en.filter(e => !e.remove);
+  updateProj(dt); updateZones(dt); updateHazards(dt); updateEnv(dt); separate(); updateWaves(dt);
+  for (const f of G.fx) f.t += dt; G.fx = G.fx.filter(f => f.t < f.dur);
+  for (const n of G.nums) n.t += dt; G.nums = G.nums.filter(n => n.t < .9);
+  for (const q of G.parts) { q.life += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); q.vz -= 9 * dt; q.vx *= .96; q.vy *= .96; }
+  G.parts = G.parts.filter(q => q.life < q.max);
+}

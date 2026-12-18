@@ -1,0 +1,3 @@
+# 렌더 중간 결과 (Blender 프레임 등, 다시 만들 수 있음)
+tools/build/
+__pycache__/

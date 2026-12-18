@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>플레이어 스프라이트 생성기</title>
+<style>
+  body { margin: 0; background: #17131a; color: #d8cfc0; font: 13px sans-serif; }
+  #bar { padding: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button, select { font: inherit; padding: 4px 10px; }
+  #out { display: block; }
+  #log { white-space: pre-wrap; padding: 0 8px; color: #9fd4ff; }
+</style>
+</head>
+<body>
+<!-- 게임에 넣지 않는 제작 도구. tools/sprite_server.py로 열고 '굽기'를 누르면 assets/에 스프라이트 시트를 저장함 -->
+<div id="bar">
+  <select id="anim"></select>
+  <select id="dir"><option value="-1">8방향</option></select>
+  <button id="prevB">미리보기</button>
+  <button id="bakeB">굽기 → assets/</button>
+</div>
+<div id="log"></div>
+<canvas id="out"></canvas>
+<script type="module" src="sprite-gen.js"></script>
+</body>
+</html>
