@@ -135,11 +135,11 @@ function drawGround() {
   // 낙인 지대
   for (const z of G.zones) {
     const al = Math.min(1, (z.dur - z.t) / .6), g = ctx.createRadialGradient(z.x, z.y, 0, z.x, z.y, z.r);
-    const tr = z.kind === 'trail';
+    const tr = z.kind === 'trail' || z.kind === 'vortex';
     g.addColorStop(0, `rgba(255,100,40,${(tr ? .3 : .35) * al})`); g.addColorStop(.7, tr ? `rgba(255,70,20,${.18 * al})` : `rgba(170,70,255,${.25 * al})`); g.addColorStop(1, 'rgba(170,70,255,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, TAU); ctx.fill();
-    if (tr) continue;
-    ctx.save(); ctx.translate(z.x, z.y); ctx.rotate(G.t * .8); ctx.strokeStyle = `rgba(255,180,90,${.6 * al})`; ctx.lineWidth = .07; ctx.setLineDash([.4, .25]);
+    if (z.kind === 'trail') continue;
+    ctx.save(); ctx.translate(z.x, z.y); ctx.rotate(G.t * (z.kind === 'vortex' ? -9 : .8)); ctx.strokeStyle = `rgba(255,180,90,${.6 * al})`; ctx.lineWidth = .07; ctx.setLineDash([.4, .25]);
     ctx.beginPath(); ctx.arc(0, 0, z.r * .82, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
   }
   ctx.globalCompositeOperation = 'source-over';
@@ -311,7 +311,8 @@ function pFrame(p) {
       if (S.k === 'dash') { a = 'thrust'; f = p.t < S.dur ? 2 : 3 + clamp((p.t - S.dur) / S.rec, 0, 1); }
       else if (S.k === 'whirl') { if (p.t < S.dur) { a = 'spin'; f = 1; face -= p.t * 22; } }
       else if (S.k === 'stance') a = 'guard';
-      else if (S.k === 'counter') { a = 'slashB'; f = clamp(p.t / .22, 0, 1) * 5; }
+      else if (S.k === 'counter' || S.k === 'shadow') { a = 'slashB'; f = clamp(p.t / .22, 0, 1) * 5; }
+      else if (S.k === 'throw') { a = 'slashA'; f = clamp(p.t / .2, 0, 1) * 5; }
       else if (S.k === 'ult') plunge(p.t, .5);
       break;
     }
@@ -687,6 +688,10 @@ function drawEnemyUI(e) {
   if (e.st === 'wind' && !['mark', 'blink', 'summon'].includes(e.atk.k)) {
     const red = !e.atk.par, r = (8 + Math.sin(G.t * 25) * 1) * k, y = top - 12 * k;
     circ(sx, y, r, red ? '#ff3b4a' : '#ffd23f'); ctx.fillStyle = '#1a0b05'; ctx.font = `${Math.round(13 * k)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', sx, y + 1);
+  }
+  if (e.mark > 0) {   // 응징의 표식
+    const mx = sx + W / 2 + 8 * k, my = top + 3 * k, s = (5 + Math.sin(G.t * 12) * .8) * k;
+    ctx.save(); ctx.translate(mx, my); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#ffe7a0'; ctx.shadowColor = '#ffd23f'; ctx.shadowBlur = 10; ctx.fillRect(-s, -s, s * 2, s * 2); ctx.restore();
   }
   if (e.st === 'broken') {
     const y = top - 16 * k, s = (9 + Math.sin(G.t * 14) * 1.5) * k;

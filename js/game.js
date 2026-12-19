@@ -125,9 +125,9 @@ const PERKS = [
   { id: 'hp', name: '강철 맹세', desc: '최대 체력 +40, 체력 모두 회복', max: 4 },
   { id: 'parry', name: '반사 신경', desc: '패링 판정 시간 +0.07초', max: 2, tag: 'parry' },
   { id: 'dodge', name: '세 번째 발걸음', desc: '회피 충전 +1', max: 1, tag: 'dodge' },
-  { id: 'trail', name: '불꽃 발자국', desc: '회피한 자리에 불길이 남아 적을 태움', max: 2, tag: 'dodge' },
-  { id: 'pblast', name: '맹세의 메아리', desc: '패링 성공 시 주변에 충격파', max: 3, tag: 'parry' },
-  { id: 'chain', name: '처형 연쇄', desc: '처형하면 주변 적의 붕괴 게이지가 크게 깎임', max: 2, tag: 'exec' },
+  { id: 'trail', name: '불꽃 발자국', desc: '회피한 자리에 불길이 남아 적을 태움', max: 2, tag: 'dodge', act: 1 },
+  { id: 'pblast', name: '맹세의 메아리', desc: '패링 성공 시 주변에 충격파', max: 3, tag: 'parry', act: 1 },
+  { id: 'chain', name: '처형 연쇄', desc: '처형하면 주변 적의 붕괴 게이지가 크게 깎임', max: 2, tag: 'exec', act: 1 },
   { id: 'mom', name: '타오르는 기세', desc: '기세 획득량 +30%', max: 3, tag: 'mom' },
   { id: 'awk', name: '긴 각성', desc: '각성 지속 시간 +3초', max: 2, tag: 'mom' },
   { id: 'pot', name: '포션 주머니', desc: '포션 +2개', max: 3 },
@@ -135,19 +135,34 @@ const PERKS = [
   { id: 'brk', name: '부수는 자', desc: '붕괴 피해 +25%', max: 3, tag: 'exec' },
   { id: 'long', name: '처형인의 시간', desc: '붕괴 상태가 1.5초 더 지속', max: 2, tag: 'exec' },
   { id: 'last', name: '마지막 맹세', desc: '막마다 한 번, 쓰러질 피해를 견딤', max: 1 },
-  { id: 'wave', name: '잿불 초승달', desc: '4타째 공격이 관통하는 불꽃 참격을 날림', max: 3 },
-  { id: 'dash', name: '균열 가속', desc: '돌격 재사용 대기 -35%, 돌격 피해 2배', max: 1, tag: 'mom' },
-  { id: 'whirl', name: '큰 회오리', desc: '회오리 범위 +30%, 4회 타격', max: 1, tag: 'mom' },
-  { id: 'stance', name: '흔들림 없는 자세', desc: '자세 재사용 대기 -40%, 반격 피해 +60%', max: 1, tag: 'parry' },
+  { id: 'wave', name: '잿불 초승달', desc: '4타째 공격이 관통하는 불꽃 참격을 날림', max: 3, act: 1 },
+  { id: 'dash', name: '균열 가속', desc: '돌격·암습 재사용 대기 -35%, 피해 2배', max: 1, tag: 'mom' },
+  { id: 'whirl', name: '큰 회오리', desc: '회오리·소용돌이 범위 +30%, 타격 +1회', max: 1, tag: 'mom' },
+  { id: 'stance', name: '흔들림 없는 자세', desc: '자세 재사용 대기 -40%, 반격·폭발 피해 +60%', max: 1, tag: 'parry' },
   { id: 'crit', name: '날카로운 눈', desc: '치명타 확률 +10%', max: 3, tag: 'exec' },
-  { id: 'reflect', name: '되받아치기', desc: '튕겨낸 투사체 피해 2배, 관통', max: 1, tag: 'parry' },
-  { id: 'thorn', name: '가시 갑옷', desc: '맞으면 주변 적에게 반사 피해', max: 2 },
+  { id: 'reflect', name: '되받아치기', desc: '튕겨낸 투사체 피해 2배, 관통', max: 1, tag: 'parry', act: 1 },
+  { id: 'thorn', name: '가시 갑옷', desc: '맞으면 주변 적에게 반사 피해', max: 2, act: 1 },
   { id: 'charge', name: '빠른 차지', desc: '차지 시간 -30%', max: 1, tag: 'exec' },
   { id: 'vamp', name: '피의 맹세', desc: '적을 때릴 때마다 체력 1 회복', max: 3 },
   { id: 'start', name: '불씨 간직', desc: '전투 시작 시 기세 1칸', max: 1, tag: 'mom' },
   { id: 'drec', name: '바람의 발', desc: '회피 충전 시간 -35%', max: 1, tag: 'dodge' },
-  { id: 'pdcrit', name: '그림자 걸음', desc: '완벽 회피 후 다음 공격 2번이 치명타', max: 1, tag: 'dodge' },
+  { id: 'pdcrit', name: '그림자 걸음', desc: '완벽 회피 후 다음 공격 2번이 치명타', max: 1, tag: 'dodge', act: 1 },
+  // 형태 각인: 스킬 동작 자체를 바꿈 (sk: 스킬 번호, 스킬마다 하나만). 강화 각인(균열 가속·큰 회오리·흔들림 없는 자세)은 어느 형태에도 적용
+  { id: 'f_shadow', name: '암습', desc: '돌격 대신 적의 등 뒤로 순간이동해 벰. 치명타 확정, 붕괴 피해 2배, 공격 준비를 끊음', max: 1, tag: 'exec', sk: 0, act: 1 },
+  { id: 'f_vortex', name: '불꽃 소용돌이', desc: '회오리를 앞으로 날려 보냄. 적을 끌어모으며 4번 베고, 그동안 자유롭게 움직임', max: 1, tag: 'mom', sk: 1, act: 1 },
+  { id: 'f_endure', name: '인내의 자세', desc: '자세 중 받은 공격을 흡수했다가 끝날 때 폭발. 많이 흡수할수록 강함', max: 1, tag: 'parry', sk: 2, act: 1 },
+  { id: 'rechain', name: '이어 찢기', desc: '돌격·암습이 적을 맞히면 1초 안에 기세·대기 없이 한 번 더', max: 1, tag: 'mom', act: 1 },
+  { id: 'p_lunge', name: '칼끝 응수', desc: '패링에 성공하면 그 적에게 순간이동하며 벰 (탄을 쏜 적에게도)', max: 1, tag: 'parry', act: 1 },
+  { id: 'p_mark', name: '응징의 표식', desc: '패링당한 적에게 표식. 그 적에게 주는 다음 공격의 붕괴 피해 3배', max: 1, tag: 'parry', act: 1 },
+  { id: 'd_rush', name: '잿불 질주', desc: '회피가 지나가는 적을 베는 돌진이 됨. 회피 무적 시간 조금 감소', max: 1, tag: 'dodge', act: 1 },
+  { id: 'd_flow', name: '이어 딛기', desc: '회피 직후 공격하면 4타째 마무리 공격이 바로 나감', max: 1, tag: 'dodge', act: 1 },
+  { id: 'x_burst', name: '잿불 폭발', desc: '처형한 적이 터져 주변에 피해와 큰 붕괴 피해', max: 2, tag: 'exec', act: 1 },
+  { id: 'm_over', name: '넘치는 불꽃', desc: '기세가 가득 찬 동안 공격이 맞을 때마다 작은 화염 폭발', max: 2, tag: 'mom', act: 1 },
+  // 대가가 있는 각인: 정예·보스 보상으로만 나옴
+  { id: 'glass', name: '유리 맹세', desc: '최대 체력 -40%, 모든 피해 +50%', max: 1, rare: 1, act: 1 },
 ];
+const SKILL_SHORT = [['돌격', '암습'], ['회오리', '소용돌이'], ['자세', '인내']];
+const skillShort = i => SKILL_SHORT[i][pk(['f_shadow', 'f_vortex', 'f_endure'][i]) ? 1 : 0];
 
 const G = { mode: 'title', t: 0, p: null, en: [], proj: [], fx: [], parts: [], nums: [], zones: [], hz: [],
   act: 0, wave: 0, groups: [], pending: [], spawnT: 0, nextT: 0, envT: 0, cleared: false, hitstop: 0, slowT: 0, tokens: { m: 0, r: 0 },
@@ -167,7 +182,7 @@ function newGame(save) {
   G.p = { x: 0, y: 0, face: .785, hp: 200, maxHp: 200, st: 'idle', t: 0, combo: 0, comboWin: 0, hit: null, hitDone: false, queued: false,
     dodges: 2, dodgeRe: 0, iframe: 0, dodgeAt: -9, ddx: 0, ddy: 0, mom: 0, momSw: -1, lastHitT: -9, awaken: 0, crit: false,
     potions: 3, potCd: 0, cd: [0, 0, 0], holdT: -1, chargeLv: 0, sarmor: false, skill: null, kx: 0, ky: 0, flash: 0, execE: null, walk: 0,
-    perks: {}, lastOath: false, critN: 0, echo: null };
+    perks: {}, lastOath: false, critN: 0, echo: null, rewin: 0 };
   if (save) {
     G.p.perks = Object.assign({}, save.perks); G.p.maxHp = save.maxHp; G.p.potions = save.potions;
     Object.assign(G.stats, save.stats, { combo: 0, comboT: 0 });
@@ -229,8 +244,8 @@ function autoFace(range) {
   if (tgt) p.face = angTo(p, tgt); else if (mv.m > 0) p.face = Math.atan2(mv.y, mv.x);
   return tgt;
 }
-function startLight() {
-  const p = G.p, idx = p.comboWin > 0 || p.st === 'atk' ? (p.combo + 1) % 4 : 0;
+function startLight(force) {
+  const p = G.p, idx = force ?? (p.comboWin > 0 || p.st === 'atk' ? (p.combo + 1) % 4 : 0);
   p.combo = idx; p.st = 'atk'; p.t = 0; p.hit = P_HITS[idx]; p.hitDone = false; p.queued = false; p.comboWin = 0;
   autoFace(3.2); sfx('swing');
 }
@@ -240,6 +255,8 @@ function pressAttack() {
   const ex = execTarget();
   if (ex && (canAct() || p.st === 'atk')) { startExec(ex); return; }
   p.holdT = 0;
+  // 이어 딛기: 회피 끝무렵·직후의 공격은 4타째 마무리로
+  if (pk('d_flow') && !p.flowUsed && (p.st === 'dodge' ? p.t >= .15 : p.st === 'idle' && G.t - p.dodgeAt < .8)) { p.flowUsed = true; startLight(3); burst(p.x, p.y, 8, '#9fd4ff', 3, 3); return; }
   if (p.st === 'idle' || (p.st === 'dodge' && p.t >= .3)) startLight();
   else if (p.st === 'atk') p.queued = true;
 }
@@ -274,7 +291,8 @@ function pressDodge() {
   const mv = moveVec(); let a;
   if (mv.m > 0) a = Math.atan2(mv.y, mv.x);
   else { const n = nearest(p, 6); a = n ? angTo(n, p) : p.face + Math.PI; }
-  p.ddx = Math.cos(a); p.ddy = Math.sin(a); p.st = 'dodge'; p.t = 0; p.iframe = .3; p.dodgeAt = G.t; p.perfectUsed = false; p.trailN = 0;
+  p.ddx = Math.cos(a); p.ddy = Math.sin(a); p.st = 'dodge'; p.t = 0; p.iframe = pk('d_rush') ? .24 : .3; p.dodgeAt = G.t; p.perfectUsed = false; p.trailN = 0; p.flowUsed = false;
+  if (pk('d_rush')) { p.dhit = new Set(); p.dsw = ++G.swId; }
   sfx('dodge');
 }
 function perfectDodge() {
@@ -289,19 +307,62 @@ function gainMom(v) { const p = G.p; const was = p.mom; v *= 1 + .3 * pk('mom');
 function useSkill(i, aim) {
   const p = G.p, S = SKILLS[i];
   if (!canAct()) return;
-  if (p.cd[i] > 0 || p.mom < S.cost - .01) { buzz(8); return; }
-  p.mom -= S.cost * (pk('oath_mom') ? 2 / 3 : 1); p.cd[i] = skillCd(i); p.holdT = -1; p.chargeLv = 0; p.st = 'skill'; p.t = 0; sfx('skill');
-  if (i === 0) {
+  const free = i === 0 && p.rewin > 0;   // 이어 찢기: 기세·대기 없이 한 번 더
+  if (!free && (p.cd[i] > 0 || p.mom < S.cost - .01)) { buzz(8); return; }
+  if (free) p.rewin = 0; else { p.mom -= S.cost * (pk('oath_mom') ? 2 / 3 : 1); p.cd[i] = skillCd(i); }
+  p.holdT = -1; p.chargeLv = 0; p.st = 'skill'; p.t = 0; sfx('skill');
+  if (i === 0 && pk('f_shadow')) shadowStep(aim, !free);
+  else if (i === 1 && pk('f_vortex')) {
+    autoFace(8); const big = pk('whirl') > 0, c = Math.cos(p.face), s = Math.sin(p.face);
+    G.zones.push({ kind: 'vortex', x: p.x + c * .8, y: p.y + s * .8, vx: c * 4.5, vy: s * 4.5, R: big ? 1.3 : 1, r: 2 * (big ? 1.3 : 1), t: 0, dur: big ? 1.6 : 1.35, tick: .1, n: big ? 5 : 4 });
+    p.skill = { k: 'throw', dur: .2, rec: .12 };
+  } else if (i === 0) {
     let a, len = 5;
     if (aim) a = Math.atan2(aim.y, aim.x);
     else { const n = nearest(p, 7); if (n) { a = angTo(p, n); len = clamp(dist(p, n) + 1, 2, 6); } else a = p.face; }
     p.face = a; p.iframe = .26;
-    p.skill = { k: 'dash', dur: .22, rec: .22, dx: Math.cos(a), dy: Math.sin(a), sp: len / .22, hit: new Set(), sw: ++G.swId };
+    p.skill = { k: 'dash', dur: .22, rec: .22, dx: Math.cos(a), dy: Math.sin(a), sp: len / .22, hit: new Set(), sw: ++G.swId, re: !free };
   } else if (i === 1) {
     p.skill = pk('whirl') ? { k: 'whirl', dur: 1.05, rec: .1, ticks: [.12, .37, .62, .87], ti: 0, R: 1.3 } : { k: 'whirl', dur: .95, rec: .1, ticks: [.12, .42, .72], ti: 0, R: 1 }; p.sarmor = true;
   } else {
-    p.skill = { k: 'stance', dur: 1.0, rec: 0 }; addFx({ k: 'ring', x: p.x, y: p.y, r0: 1.4, r1: .6, dur: .3, col: '#ffd23f' });
+    p.skill = pk('f_endure') ? { k: 'stance', dur: 1.2, rec: 0, endure: true, n: 0 } : { k: 'stance', dur: 1.0, rec: 0 }; addFx({ k: 'ring', x: p.x, y: p.y, r0: 1.4, r1: .6, dur: .3, col: '#ffd23f' });
   }
+}
+// 암습: 겨눈 쪽(없으면 가장 가까운) 적의 등 뒤로 순간이동. 적이 없으면 짧게 순간이동만
+function shadowStep(aim, re) {
+  const p = G.p, x0 = p.x, y0 = p.y; let tgt = null;
+  if (aim) { const ia = Math.atan2(aim.y, aim.x); tgt = nearest(p, 9, e => Math.abs(angDiff(ia, angTo(p, e))) < .6); }
+  else tgt = nearest(p, 8);
+  if (tgt) { const b = tgt.face + Math.PI, d = tgt.T.r + .75; p.x = tgt.x + Math.cos(b) * d; p.y = tgt.y + Math.sin(b) * d; keepIn(p); p.face = angTo(p, tgt); }
+  else { const a = aim ? Math.atan2(aim.y, aim.x) : p.face; p.x += Math.cos(a) * 3.5; p.y += Math.sin(a) * 3.5; keepIn(p); p.face = a; }
+  p.iframe = .35; p.skill = { k: 'shadow', dur: .26, rec: .16, tgt, done: false, re };
+  burst(x0, y0, 14, '#8d8392', 3, 3); burst(p.x, p.y, 12, '#c77dff', 3, 4);
+  addFx({ k: 'ring', x: x0, y: y0, r0: .9, r1: .2, dur: .25, col: '#c77dff' }); addLightFx(p.x, p.y, 3, '199,125,255', .7, .3);
+}
+// 인내의 자세: 흡수한 만큼 커지는 폭발
+function endureBlast(n) {
+  const p = G.p, r = 2.4 + .3 * Math.min(n, 4), sw = ++G.swId, k = pk('stance') ? 1.6 : 1;
+  for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(p, e) < r + e.T.r)
+    dealDamage(e, (22 + 26 * n) * k, 14 + 20 * n, { kb: 5, heavy: n >= 1 ? 1 : 0, stun: n >= 2 ? 1 : 0, mom: 0, nocrit: 1, sw, hs: n ? .1 : .04 });
+  if (n) gainMom(8 * n);
+  addFx({ k: 'ring', x: p.x, y: p.y, r0: .5, r1: r, dur: .35, col: '#ffe7a0' }); addFx({ k: 'slash', x: p.x, y: p.y, a: p.face, r, arc: 360, dur: .35, col: '#ffd23f', heavy: 1 });
+  burst(p.x, p.y, 16 + 10 * n, '#ffe7a0', 5, 5); addLightFx(p.x, p.y, 3 + n, '255,220,140', .9, .4); shake(3 + 2 * Math.min(n, 3)); buzz([20, 20, 30 + 10 * n]); sfx(n ? 'heavy' : 'swing');
+  if (n >= 2) addText(p.x, p.y, '인내 ' + n, '#ffe7a0', true);
+}
+// 불꽃 소용돌이: 앞으로 날아가며 적을 끌어모으고 일정 간격으로 벰
+function vortexTick(z, dt) {
+  z.t += dt; z.x += z.vx * dt; z.y += z.vy * dt; keepIn(z); const dec = Math.pow(.3, dt); z.vx *= dec; z.vy *= dec;
+  for (const e of G.en) {
+    if (e.st === 'dead' || e.st === 'spawn' || e.T.elite) continue; const d = dist(z, e);
+    if (d < 3.4 * z.R && d > .35) { const a = angTo(e, z), m = Math.min(d - .3, 3.8 * dt); e.x += Math.cos(a) * m; e.y += Math.sin(a) * m; }
+  }
+  if ((z.tick -= dt) <= 0 && z.n > 0) {
+    z.n--; z.tick = .26; const sw = ++G.swId;
+    for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(z, e) < z.r + e.T.r) dealDamage(e, 14, 10, { kb: 0, mom: 0, sw, hs: .02 });
+    addFx({ k: 'slash', x: z.x, y: z.y, a: z.t * 9, r: z.r, arc: 360, dur: .24, col: '#ff7a3a' }); sfx('swing', z);
+    if (z.n <= 0) z.t = Math.max(z.t, z.dur - .3);
+  }
+  for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = rand(.3, z.r); G.parts.push({ x: z.x + Math.cos(a) * r, y: z.y + Math.sin(a) * r, z: rand(.2, 1), vx: -Math.sin(a) * 5, vy: Math.cos(a) * 5, vz: rand(.5, 2), life: 0, max: .4, col: '#ff7a3a', size: 3 }); }
 }
 function useUlt() {
   const p = G.p; if (p.mom < 100 || !canAct()) { if (p.mom < 100) buzz(8); return; }
@@ -320,14 +381,19 @@ function startExec(e) {
 }
 // 플레이어 공격 판정
 function swingHit(H, sw, opts = {}) {
-  const p = G.p; let n = 0;
+  const p = G.p; let n = 0, first = null;
   for (const e of G.en) {
     if (e.st === 'dead' || e.st === 'spawn') continue;
     const d = dist(p, e);
     if (d > H.r + e.T.r) continue;
     if (H.arc < 360 && d > .8 && Math.abs(angDiff(p.face, angTo(p, e))) > H.arc / 2 * Math.PI / 180 + .2) continue;
     dealDamage(e, H.dmg, H.brk, { kb: H.kb, heavy: H.heavy || opts.heavy, stun: H.stun, mom: opts.mom ?? 3, sw, hs: opts.hs ?? (H.heavy ? .07 : .03) });
-    n++;
+    n++; first = first || e;
+  }
+  if (first && pk('m_over') && p.mom >= 100) {   // 넘치는 불꽃: 기세가 가득 찬 동안 맞힌 자리에서 작은 폭발
+    const sw2 = ++G.swId, L = pk('m_over');
+    for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(first, e) < 1.7 + e.T.r) dealDamage(e, 6 + 6 * L, 6, { kb: 1, mom: 0, nocrit: 1, sw: sw2, hs: .01 });
+    addFx({ k: 'ring', x: first.x, y: first.y, r0: .3, r1: 1.7, dur: .25, col: '#ffb35a' }); burst(first.x, first.y, 10, '#ffb35a', 4, 4);
   }
   addFx({ k: 'slash', x: p.x, y: p.y, a: p.face, r: H.r, arc: H.arc, dur: H.heavy || opts.heavy ? .32 : .24, col: p.awaken > 0 ? '#ffd23f' : '#ff7a3a', heavy: H.heavy || opts.heavy });
   return n;
@@ -339,6 +405,7 @@ function updatePlayer(dt) {
   for (let i = 0; i < 3; i++) p.cd[i] = Math.max(0, p.cd[i] - dt);
   if (p.dodges < maxDodges()) { p.dodgeRe += dt; if (p.dodgeRe >= dodgeT()) { p.dodges++; p.dodgeRe = 0; } }
   if (p.awaken > 0) p.awaken -= dt;
+  if (p.rewin > 0) p.rewin -= dt;
   if (p.echo && (p.echo.t -= dt) <= 0) {   // 잔영의 맹세: 완벽 회피한 자리에서 주변을 3번 벰
     const E = p.echo, sw = ++G.swId; E.n--; E.t = .22;
     for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(E, e) < 2.4 + e.T.r) dealDamage(e, 16, 12, { kb: 2, mom: 0, nocrit: 1, sw, hs: .02 });
@@ -390,6 +457,10 @@ function updatePlayer(dt) {
     }
     case 'dodge': {
       if (p.t < .3) { const s = 10 * (1 - p.t / .3) * 1.7; p.x += p.ddx * s * dt; p.y += p.ddy * s * dt; }
+      if (pk('d_rush') && p.t < .3) for (const e of G.en) if (!p.dhit.has(e) && e.st !== 'dead' && e.st !== 'spawn' && dist(p, e) < .9 + e.T.r) {
+        p.dhit.add(e); dealDamage(e, 18, 10, { kb: 2, mom: 2, sw: p.dsw, hs: .02 }); addFx({ k: 'spark', x: e.x, y: e.y, dur: .14 });
+      }
+      if (pk('d_rush') && p.t < .3 && Math.random() < .7) G.parts.push({ x: p.x, y: p.y, z: .4, vx: rand(-1, 1), vy: rand(-1, 1), vz: 1, life: 0, max: .35, col: '#ff7a3a', size: 3 });
       if (pk('trail') && (p.trailN || 0) < 2 && p.t >= .08 + (p.trailN || 0) * .16) { p.trailN = (p.trailN || 0) + 1; G.zones.push({ x: p.x, y: p.y, r: 1.1, t: 0, dur: 2.5, tick: 0, dmg: 3 + 3 * pk('trail'), kind: 'trail' }); }
       if (p.t >= .4) p.st = 'idle';
       break;
@@ -403,6 +474,11 @@ function updatePlayer(dt) {
         p.done = true; e.execLock = false;
         dealDamage(e, e.T.boss ? e.maxHp * .06 + 40 : Math.max(90, e.maxHp * .45), 0, { exec: 1, heavy: 1, kb: 6, hs: .16, nocrit: 1 });
         if (pk('chain')) for (const o of G.en) if (o !== e && o.st !== 'dead' && o.st !== 'spawn' && o.st !== 'broken' && dist(o, e) < 4.5) { o.brk -= o.maxBrk * .35 * pk('chain'); if (o.brk <= 0 && o.hp > 0) breakEnemy(o); }
+        if (pk('x_burst')) {
+          const sw = ++G.swId, L = pk('x_burst');
+          for (const o of G.en) if (o !== e && o.st !== 'dead' && o.st !== 'spawn' && dist(o, e) < 3.2 + o.T.r) dealDamage(o, 22 + 18 * L, 30 + 20 * L, { kb: 6, mom: 0, nocrit: 1, sw, hs: .03 });
+          addFx({ k: 'ring', x: e.x, y: e.y, r0: .5, r1: 3.2, dur: .35, col: '#ff7a3a' }); burst(e.x, e.y, 30, '#ff7a3a', 7, 6); decal(e.x, e.y, 'scorch', 2.6);
+        }
         if (e.st !== 'dead' && e.st !== 'roar') { e.st = 'stagger'; e.stun = 1; e.t = 0; e.brk = e.maxBrk; }
         p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (pk('oath_exec') ? .23 : .08)); gainMom(30); G.stats.exec++;
         if (pk('oath_exec')) p.awaken = Math.max(p.awaken, 4);
@@ -425,6 +501,7 @@ function updateSkill(dt, mv) {
       p.x += S.dx * S.sp * dt; p.y += S.dy * S.sp * dt;
       for (const e of G.en) if (!S.hit.has(e) && e.st !== 'dead' && e.st !== 'spawn' && dist(p, e) < 1.1 + e.T.r) {
         S.hit.add(e); dealDamage(e, pk('dash') ? 52 : 26, 18, { kb: 5, mom: 0, sw: S.sw, hs: .05 });
+        if (S.re && pk('rechain')) { p.rewin = 1.2; S.re = false; addText(p.x, p.y, '이어 찢기', '#ffb35a'); }
       }
       if (Math.random() < .8) G.parts.push({ x: p.x, y: p.y, z: .5, vx: rand(-1, 1), vy: rand(-1, 1), vz: 1, life: 0, max: .4, col: '#ff7a3a', size: 3 });
     }
@@ -448,9 +525,21 @@ function updateSkill(dt, mv) {
       decal(p.x, p.y, 'scorch', 4); decal(p.x, p.y, 'crack', 2.2); addLightFx(p.x, p.y, 8, '255,170,70', 1, .7);
       shake(10); buzz([30, 40, 80]); sfx('ult');
     }
+  } else if (S.k === 'shadow') {
+    if (!S.done && p.t >= .08) {
+      S.done = true; const e = S.tgt;
+      if (e && e.st !== 'dead' && e.st !== 'spawn') {
+        p.face = angTo(p, e);
+        dealDamage(e, pk('dash') ? 68 : 34, 36, { kb: 3, crit: 1, heavy: 1, stun: e.T.elite ? 0 : 1, mom: 0, hs: .09 });
+        if (S.re && pk('rechain')) { p.rewin = 1.2; addText(p.x, p.y, '이어 찢기', '#ffb35a'); }
+        shake(4); buzz([15, 25]);
+      }
+      addFx({ k: 'slash', x: p.x, y: p.y, a: p.face, r: 1.9, arc: 140, dur: .26, col: '#c77dff', heavy: 1 }); sfx('swing');
+    }
   } else if (S.k === 'counter') {
     // 반격 연출 중 무적
   }
+  if (S.k === 'stance' && S.endure && !S.boom && p.t >= S.dur) { S.boom = true; endureBlast(S.n); p.iframe = Math.max(p.iframe, .3); }
   if (p.t >= S.dur + S.rec) { p.st = 'idle'; p.sarmor = false; p.skill = null; }
 }
 
@@ -468,7 +557,10 @@ function hurtPlayer(dmg, src) {
 function resolvePlayerHit(src, dmg, par, proj) {
   const p = G.p;
   if (p.st === 'dead') return 'none';
-  if (p.st === 'skill' && p.skill.k === 'stance') { counter(proj ? src.src : src); return 'counter'; }
+  if (p.st === 'skill' && p.skill.k === 'stance') {
+    if (p.skill.endure) { const S = p.skill; S.n++; addText(p.x, p.y, '흡수 ' + S.n, '#ffe7a0'); addFx({ k: 'ring', x: p.x, y: p.y, r0: 1.4, r1: .7, dur: .2, col: '#ffe7a0' }); hitstop(.05); buzz(15); sfx('block'); return 'counter'; }
+    counter(proj ? src.src : src); return 'counter';
+  }
   if (p.st === 'skill' && p.skill.k === 'counter') return 'dodge';
   if (p.st === 'parry' && par) { parrySuccess(proj ? null : src, proj); return 'parry'; }
   if (p.iframe > 0) { if (p.st === 'dodge' && G.t - p.dodgeAt <= .18) perfectDodge(); return 'dodge'; }
@@ -480,6 +572,15 @@ function parrySuccess(e, proj) {
   if (proj) { proj.vx *= -1.4; proj.vy *= -1.4; proj.friendly = true; proj.life = 1.2; proj.dmg = Math.max(24, proj.dmg * 1.4) * (pk('reflect') ? 2 : 1); if (pk('reflect')) { proj.pierce = true; proj.hit = new Set(); } }
   else { releaseTok(e); dealDamage(e, 8, 40, { mom: 0, nocrit: 1 }); if (e.st !== 'broken' && e.st !== 'dead') { e.st = 'stagger'; e.stun = 1.1; e.t = 0; e.atk = null; } }
   p.crit = true; gainMom(20); G.stats.parry++; p.st = 'idle'; p.iframe = .2;
+  const foe = e || (proj && proj.src), live = foe && foe.T && foe.st !== 'dead' && foe.st !== 'spawn';
+  if (live && pk('p_mark')) foe.mark = 5;
+  if (live && pk('p_lunge') && dist(p, foe) < 10) {   // 칼끝 응수: 그 적 앞으로 순간이동하며 벰 (치명타 보상은 남겨 둠)
+    const x0 = p.x, y0 = p.y, a = angTo(foe, p), d = foe.T.r + .8;
+    if (dist(p, foe) > d) { p.x = foe.x + Math.cos(a) * d; p.y = foe.y + Math.sin(a) * d; keepIn(p); burst(x0, y0, 10, '#fff3b0', 3, 3); }
+    p.face = angTo(p, foe); p.iframe = .4;
+    dealDamage(foe, 28, 24, { kb: 3, mom: 0, nocrit: 1, hs: .05 });
+    addFx({ k: 'slash', x: p.x, y: p.y, a: p.face, r: 1.9, arc: 130, dur: .24, col: '#ffe7a0', heavy: 1 });
+  }
   if (pk('oath_parry')) { p.iframe = 1.5; p.critN = 3; addText(p.x, p.y, '불굴', '#ffe7a0', true); }
   if (pk('pblast')) { const sw = ++G.swId; for (const o of G.en) if (o.st !== 'dead' && o.st !== 'spawn' && dist(o, p) < 3) dealDamage(o, 20 * pk('pblast'), 22 * pk('pblast'), { kb: 5, mom: 0, nocrit: 1, sw }); addFx({ k: 'ring', x: p.x, y: p.y, r0: .5, r1: 3, dur: .3, col: '#fff3b0' }); }
   const t = proj || e; addText(t.x, t.y, '패링!', '#ffd23f', true);
@@ -507,8 +608,10 @@ function dealDamage(e, dmg, brk, o = {}) {
   }
   let crit = false;
   if (!o.env) {
-    dmg *= 1 + .15 * pk('atk'); brk *= 1 + .25 * pk('brk');
-    if (!o.nocrit && !o.dot && (p.crit || p.critN > 0 || Math.random() < .1 * pk('crit'))) { dmg *= 2; crit = true; if (p.crit) p.crit = false; else if (p.critN > 0) p.critN--; }
+    dmg *= (1 + .15 * pk('atk')) * (pk('glass') ? 1.5 : 1); brk *= 1 + .25 * pk('brk');
+    if (e.mark > 0 && !o.dot && !o.exec) { brk *= 3; e.mark = 0; addText(e.x, e.y, '응징', '#ffe7a0'); }
+    if (o.crit) { dmg *= 2; crit = true; }   // 확정 치명타(암습): 쌓아 둔 치명타는 쓰지 않음
+    else if (!o.nocrit && !o.dot && (p.crit || p.critN > 0 || Math.random() < .1 * pk('crit'))) { dmg *= 2; crit = true; if (p.crit) p.crit = false; else if (p.critN > 0) p.critN--; }
     if (p.awaken > 0) brk *= 2;
   }
   if (T.boss) brk *= .5;   // 보스는 붕괴 저항
@@ -613,6 +716,7 @@ function updateEnemy(e, dt) {
   e.t += dt; e.flash = Math.max(0, e.flash - dt);
   e.x += e.kx * dt; e.y += e.ky * dt; const dec = Math.pow(.0008, dt); e.kx *= dec; e.ky *= dec;
   if (e.cd > 0) e.cd -= dt;
+  if (e.mark > 0) e.mark -= dt;
   if (e.st !== 'broken' && e.st !== 'dead' && G.t - e.lastHit > 3) e.brk = Math.min(e.maxBrk, e.brk + e.maxBrk * .1 * dt);
   const d = dist(e, p), a = angTo(e, p);
   switch (e.st) {
@@ -755,6 +859,7 @@ function updateProj(dt) {
 }
 function updateZones(dt) {
   for (const z of G.zones) {
+    if (z.kind === 'vortex') { vortexTick(z, dt); continue; }
     z.t += dt; z.tick -= dt;
     if (z.tick <= 0) { z.tick = .5; for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(z, e) < z.r) dealDamage(e, z.dmg || 6, 3, { dot: 1, nocrit: 1 }); }
     if (Math.random() < (z.kind === 'trail' ? .25 : .5)) { const a = rand(0, TAU), r = rand(0, z.r); G.parts.push({ x: z.x + Math.cos(a) * r, y: z.y + Math.sin(a) * r, z: 0, vx: 0, vy: 0, vz: rand(1, 2.5), life: 0, max: .9, col: z.kind === 'trail' || Math.random() < .5 ? '#ff7a3a' : '#c77dff', size: 2.5 }); }
@@ -814,7 +919,7 @@ function startWave(W) {
   const p = G.p;
   G.W = W; G.groups = W.g.map(g => g.slice()); G.pending = G.groups.shift(); G.spawnT = 1.4; G.cleared = false; G.envT = 5; G.reT = 14;
   G.en = []; G.proj = []; G.zones = []; G.hz = []; G.tokens = { m: 0, r: 0 }; G.endT = 0;
-  p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.awaken = 0; p.cd = [0, 0, 0]; p.dodges = maxDodges(); p.crit = false; p.critN = 0; p.echo = null; p.iframe = 0;
+  p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.awaken = 0; p.cd = [0, 0, 0]; p.rewin = 0; p.dodges = maxDodges(); p.crit = false; p.critN = 0; p.echo = null; p.iframe = 0;
   if (W.boss) showBanner(ETYPES[W.boss].name, W.sub); else showBanner(W.elite ? '정예' : '전투', W.sub || encounterSub(W));
   if (pk('start')) p.mom = Math.max(p.mom, MOM_BAR);
   sfx('wave');
@@ -840,6 +945,7 @@ function applyPerk(id) {
   if (id === 'pot') p.potions += 2;
   if (id === 'dodge') p.dodges = maxDodges();
   if (id === 'last') p.lastOath = true;
+  if (id === 'glass') { p.maxHp = Math.round(p.maxHp * .6); p.hp = Math.min(p.hp, p.maxHp); }
 }
 
 function step(dt) {

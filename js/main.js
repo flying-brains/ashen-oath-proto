@@ -57,8 +57,11 @@ function hud() {
   }
   for (let i = 0; i < 3; i++) {
     const id = 'b-s' + (i + 1);
-    cdv(id, p.cd[i] / skillCd(i)); cdSec(id, p.cd[i]);
-    setv(id, 'no', p.mom < SKILLS[i].cost - .01, (el, v) => el.classList.toggle('no', v));
+    const free = i === 0 && p.rewin > 0;
+    cdv(id, free ? 0 : p.cd[i] / skillCd(i)); cdSec(id, free ? 0 : p.cd[i]);
+    setv(id, 'no', !free && p.mom < SKILLS[i].cost - .01, (el, v) => el.classList.toggle('no', v));
+    setv(id, 'rc', free, (el, v) => el.classList.toggle('rdy', v));
+    setv(id, 'nm', skillShort(i), (el, v) => el.querySelector('span').textContent = v);
   }
   cdv('b-ult', p.mom >= 100 ? 0 : 1 - p.mom / 100);
   setv('b-ult', 'r', p.mom >= 100, (el, v) => el.classList.toggle('rdy', v));
@@ -180,7 +183,7 @@ function nodeDone() {
 }
 
 // ---------- 개발자 테스트: 고른 적과 바로 싸움 (판·저장과 무관) ----------
-const DEV = { t: 'brute', n: 1, act: 0, god: false };
+const DEV = { t: 'brute', n: 1, act: 0, god: false, perks: {} };
 function devOpen() {
   G.dev = null; G.run = null; paused = false; hideOv(); G.mode = 'dev';
   G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide');
@@ -194,12 +197,20 @@ function devOpen() {
   chips('devE', Object.keys(ETYPES).map(k => [k, ETYPES[k].name, ETYPES[k].boss ? 'boss' : '']), 't');
   chips('devN', [1, 2, 3, 5].map(n => [n, '×' + n]), 'n');
   chips('devA', ACTS.map((A, i) => [i, A.sub]), 'act');
+  const pb = $('devP'); pb.textContent = '';   // 각인: 누를 때마다 단계 +1, 최대에서 한 번 더 누르면 해제
+  for (const P of [...PERKS, ...Object.values(OATHS)]) {
+    const lv = DEV.perks[P.id] || 0, b = el('button', 'chip' + (lv ? ' on' : '') + (P.oath || P.rare ? ' boss' : ''), P.name + (P.max > 1 && lv ? ' ' + lv : ''));
+    if (P.tag) b.style.borderColor = TAGS[P.tag].col + '88';
+    b.title = P.desc; b.addEventListener('click', () => { DEV.perks[P.id] = (lv + 1) % (P.max + 1); sfx('ui'); devOpen(); }); pb.appendChild(b);
+  }
+  const clr = el('button', 'chip', '각인 비우기'); clr.addEventListener('click', () => { DEV.perks = {}; sfx('ui'); devOpen(); }); pb.appendChild(clr);
   $('devN').classList.toggle('off', !!ETYPES[DEV.t].boss);
   $('devG').checked = DEV.god; $('ov-dev').classList.remove('hide');
 }
 function devFight() {
   const T = ETYPES[DEV.t], n = T.boss ? 1 : DEV.n;
-  audioInit(); newGame(); beginAct(DEV.act); G.run = null; G.dev = Object.assign({}, DEV); cam.x = cam.y = 0; paused = false; hideOv(); G.mode = 'play';
+  audioInit(); newGame(); beginAct(DEV.act); G.run = null; G.dev = Object.assign({}, DEV);
+  for (const [id, lv] of Object.entries(DEV.perks)) for (let i = 0; i < lv; i++) applyPerk(id); cam.x = cam.y = 0; paused = false; hideOv(); G.mode = 'play';
   startWave({ g: [Array(n).fill(DEV.t)], boss: T.boss ? DEV.t : undefined, elite: !!T.elite, sub: `테스트 · ${T.name}${n > 1 ? ' ×' + n : ''}${DEV.god ? ' · 무적' : ''}` });
 }
 function devExit() {
@@ -213,18 +224,18 @@ function waveDone() {
   if (k === 'boss') {
     gainAsh(70);
     if (R.act >= ACTS.length - 1) { G.result = true; clearRun(); showEnd(); return; }
-    openPerks(() => { R.act++; R.pos = null; R.done = []; R.inNode = null; saveRun(); openStory(R.act); }, `${ACTS[R.act].sub} 보스 격파 · 재 +70`);
+    openPerks(() => { R.act++; R.pos = null; R.done = []; R.inNode = null; saveRun(); openStory(R.act); }, `${ACTS[R.act].sub} 보스 격파 · 재 +70`, null, true);
     return;
   }
   const ash = k === 'ghost' ? 50 : k === 'elite' ? 45 + Math.floor(Math.random() * 10) : 16 + Math.floor(Math.random() * 10);
   gainAsh(ash);
   const sub = `${W.elite ? '정예' : '전투'} 승리 · 재 +${ash}`;
-  if (k === 'elite' || k === 'ghost') openPerks(() => openPerks(nodeDone, '정예 보상 · 두 번째 각인'), sub + ' · 각인 2개');
+  if (k === 'elite' || k === 'ghost') openPerks(() => openPerks(nodeDone, '정예 보상 · 두 번째 각인'), sub + ' · 각인 2개', null, true);
   else openPerks(nodeDone, sub);
 }
 // 각인 선택. 건너뛰면 재 +20
-function openPerks(done, sub, list) {
-  const pool = list || rollPerks(3);
+function openPerks(done, sub, list, rare) {
+  const pool = list || rollPerks(3, [], rare);
   if (!pool.length) { done(); return; }
   G.mode = 'perk';
   const box = $('perkC'); box.textContent = ''; box.classList.add('wait');

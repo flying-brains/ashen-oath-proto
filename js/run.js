@@ -119,19 +119,25 @@ const perkDef = id => PERKS.find(P => P.id === id) || Object.values(OATHS).find(
 const tagCount = tag => PERKS.filter(P => P.tag === tag && pk(P.id)).length;
 const oathReady = () => Object.entries(OATHS).filter(([t, O]) => tagCount(t) >= 3 && !pk(O.id)).map(([, O]) => O);
 // 각인 3장: 맹세가 준비됐으면 한 장은 맹세. 이미 고른 계열은 더 자주 나옴
-function rollPerks(n = 3, exclude = []) {
+// 형태 각인은 스킬마다 하나 · 대가 각인(rare)은 정예·보스 보상에서만 · 맹세 말고 고른 것 중 하나는 플레이 방식을 바꾸는 각인(act)
+function rollPerks(n = 3, exclude = [], rare = false) {
   const out = oathReady().slice(0, 1);
-  let pool = PERKS.filter(P => pk(P.id) < P.max && !exclude.includes(P.id));
+  const forms = PERKS.filter(P => P.sk !== undefined && pk(P.id)).map(P => P.sk);
+  let pool = PERKS.filter(P => pk(P.id) < P.max && !exclude.includes(P.id) && (!P.rare || rare) && !(P.sk !== undefined && forms.includes(P.sk)));
   while (out.length < n && pool.length) {
     const w = pool.map(P => P.tag ? 1 + (tagCount(P.tag) ? 2 : 0) : 1.2), tot = w.reduce((a, b) => a + b, 0);
     let x = Math.random() * tot, i = 0; while ((x -= w[i]) > 0 && i < pool.length - 1) i++;
     out.push(pool[i]); pool = pool.filter((_, j) => j !== i);
   }
+  const mine = out.filter(P => !P.oath), alt = pool.filter(P => P.act);
+  if (mine.length && !mine.some(P => P.act) && alt.length) out[out.indexOf(mine[mine.length - 1])] = alt[Math.floor(Math.random() * alt.length)];
   return out;
 }
 function perkLabel(P) {
   const lv = P.max > 1 ? `${pk(P.id) + 1} / ${P.max}단계` : '고유';
   if (P.oath) return `${TAGS[P.tag].n} 계열 완성 · 맹세`;
+  if (P.rare) return '희귀 · 대가';
+  if (P.sk !== undefined) return `${TAGS[P.tag].n} ${Math.min(3, tagCount(P.tag) + 1)}/3 · 형태: ${SKILL_SHORT[P.sk][0]} 대체`;
   return P.tag ? `${TAGS[P.tag].n} ${Math.min(3, tagCount(P.tag) + (pk(P.id) ? 0 : 1))}/3 · ${lv}` : `일반 · ${lv}`;
 }
 

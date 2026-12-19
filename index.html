@@ -125,6 +125,7 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss{visibility:hidden}
 @keyframes can{to{filter:drop-shadow(0 0 6px #ffd23f)}}
 .pl{font-size:12px!important;color:#9d8f7c!important;margin:4px 0!important}
 .go.sm{min-height:40px;font-size:16px;padding:0 20px}
+.dev.perks .chip{min-height:30px;font-size:12px;padding:0 9px}
 .dev{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
 .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #ffffff33;background:#2a2030;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
 .chip.boss{border-color:#ff3b4a99}.chip.on{background:#ff8a4a;color:#1a0b05;border-color:#ff8a4a}
@@ -255,6 +256,8 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss{visibility:hidden}
     <h2>개발자 테스트</h2>
     <p class="pl">싸울 적과 수, 막(배경·적 세기)을 고르세요. 판 진행과 저장에는 영향이 없습니다. 이기거나 쓰러지면 이 메뉴로 돌아옵니다.</p>
     <div class="dev" id="devE"></div>
+    <p class="pl">각인 — 누를 때마다 단계 +1 (최대에서 누르면 해제)</p>
+    <div class="dev perks" id="devP"></div>
     <div class="devr"><span>수</span><div id="devN"></div><span>막</span><div id="devA"></div><label><input type="checkbox" id="devG"> 무적</label></div>
     <button class="go" id="devGo">싸우기</button>
     <button class="go alt sm" id="devX">타이틀로</button>
