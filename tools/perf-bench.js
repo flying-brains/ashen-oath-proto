@@ -13,7 +13,7 @@ export function setupScene({ act = 2, extra = 8, dpr = 2, seed = 12345 } = {}) {
   let sd = seed; Math.random = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   Object.defineProperty(W, 'devicePixelRatio', { get: () => dpr, configurable: true });
   resize();
-  G.mode = 'play'; beginAct(act); startWave(5);
+  G.mode = 'play'; G.run = newRunState(); beginAct(act); startWave(Object.assign({ hpK: 1 }, ACTS[act].waves[5]));   // 손으로 짠 예전 웨이브 6을 그대로 써서 측정 장면을 고정
   G.p.iframe = 1e9;
   const types = Object.keys(ETYPES).filter(t => !ETYPES[t].boss);
   for (let i = 0; i < extra; i++) spawnEnemy(types[i % types.length]);

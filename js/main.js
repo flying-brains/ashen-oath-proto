@@ -39,13 +39,14 @@ function cdSec(id, s) {
   });
 }
 function hud() {
+  setv('hud', 'menu', G.mode !== 'play' && G.mode !== 'title', (el, v) => document.body.classList.toggle('menu', v));   // 지도·선택 화면에서는 전투 HUD를 숨김
   const p = G.p; if (!p) return;
   setv('hpf', 's', (p.hp / p.maxHp).toFixed(3), (el, v) => el.style.transform = `scaleX(${v})`);
   setv('hpt', 't', `${Math.ceil(p.hp)} / ${p.maxHp}`, (el, v) => el.textContent = v);
   setv('momf', 's', (p.mom / 100).toFixed(3), (el, v) => el.style.transform = `scaleX(${v})`);
   setv('mom', 'f', p.mom >= 100, (el, v) => el.classList.toggle('full', v));
-  const left = waveLeft(), A = ACTS[G.act], W = A.waves[G.wave];
-  setv('wave', 't', `${G.act}|${G.wave}|${left}`, el => { el.textContent = `${A.sub} · ${W.boss ? '보스' : `${G.wave + 1} / ${A.waves.length - 1}`}`; const s = document.createElement('small'); s.textContent = left ? `남은 적 ${left}` : '정리 완료'; el.appendChild(s); });
+  const left = waveLeft(), A = ACTS[G.act], W = G.W || {}, col = G.run && G.run.pos && G.run.pos !== 'B' ? +G.run.pos.split('-')[0] + 1 : 0;
+  setv('wave', 't', `${G.act}|${G.run && G.run.pos}|${W.elite}|${left}`, el => { el.textContent = `${A.sub} · ${W.boss ? '보스' : `${W.elite ? '정예' : '전투'}${col ? ` ${col} / 6` : ''}`}`; const s = document.createElement('small'); s.textContent = left ? `남은 적 ${left}` : '정리 완료'; el.appendChild(s); });
   const boss = G.en.find(e => e.T.boss && e.st !== 'dead');
   setv('boss', 'on', !!boss, (el, v) => el.classList.toggle('hide', !v));
   if (boss) {
@@ -106,92 +107,196 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 
-// ---------- 메뉴·진행 ----------
-const SAVE_KEY = 'ashen-oath-run';
-const hideOv = () => { for (const id of ['ov-title', 'ov-pause', 'ov-end', 'ov-perk', 'ov-story']) $(id).classList.add('hide'); };
-function loadRun() { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; } }
-function saveRun() { G.ckpt = checkpoint(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.ckpt)); } catch (e) { } }
-function clearRun() { G.ckpt = null; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
+// ---------- 메뉴·진행 (로그라이트: 막 이야기 → 지도 → 칸 → 보상 → 지도 … → 보스 → 다음 막) ----------
+const OVS = ['ov-title', 'ov-pause', 'ov-end', 'ov-perk', 'ov-story', 'ov-map', 'ov-choice'];
+const hideOv = () => { for (const id of OVS) $(id).classList.add('hide'); };
 function fmtTime(s) { s = Math.round(s); return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`; }
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
-// 새 게임: 1막 이야기부터
+// 새 판: 1막 이야기부터
 function play() {
-  audioInit(); newGame(); cam.x = cam.y = 0; paused = false; hideOv(); openStory(0);
+  audioInit(); clearRun(); newGame(); G.run = newRunState(); cam.x = cam.y = 0; paused = false; hideOv(); openStory(0);
 }
 function continueRun() {
   const sv = loadRun(); if (!sv) { play(); return; }
-  audioInit(); newGame(sv); cam.x = cam.y = 0; paused = false; hideOv();
-  if (sv.wave) { G.mode = 'play'; startWave(sv.wave); } else openStory(sv.act);
+  audioInit(); newGame(sv); G.run = Object.assign(newRunState(), sv); delete G.run.perks; cam.x = cam.y = 0; paused = false; hideOv();
+  if (sv.inNode) enterNode(runMap().all[sv.inNode] || null, true); else openMap();
 }
-// 체크포인트(막 시작)에서 다시
-function retryAct() {
-  const sv = G.ckpt || loadRun(); if (!sv) { play(); return; }
-  const spent = G.stats ? G.stats.time : 0;   // 다시 하기 전까지 쓴 시간도 플레이 시간에 포함
-  audioInit(); newGame(sv); G.stats.time = Math.max(G.stats.time, spent); cam.x = cam.y = 0; paused = false; hideOv();
-  G.mode = 'play'; startWave(sv.wave || 0);
-}
-const ckptName = sv => !sv.wave ? `${ACTS[sv.act].sub} 처음` : ACTS[sv.act].waves[sv.wave].boss ? `${ACTS[sv.act].sub} 보스전` : `${ACTS[sv.act].sub} 웨이브 ${sv.wave + 1}`;
-const retryLabel = () => { const sv = G.ckpt || loadRun(); return sv ? `${ckptName(sv)}부터 다시` : '다시'; };
 let storyAct = 0;
 function openStory(i) {
   storyAct = i; G.mode = 'story'; const A = ACTS[i];
-  $('stA').textContent = A.sub; $('stT').textContent = A.name; $('stP').textContent = A.story; $('stB').textContent = '전투 시작';
+  $('stA').textContent = A.sub; $('stT').textContent = A.name; $('stP').textContent = A.story; $('stB').textContent = '지도 보기';
   $('ov-story').classList.remove('hide'); $('stB').focus({ preventScroll: true });
 }
 function storyGo() {
   $('ov-story').classList.add('hide');
   if (G.act !== storyAct) { beginAct(storyAct); cam.x = cam.y = 0; }
-  saveRun(); G.mode = 'play'; startWave(0);
+  G.run.act = storyAct; openMap();
 }
-// 웨이브를 깬 뒤: 각인 선택 → 다음 웨이브 / 다음 막 / 엔딩
+
+// ---------- 지도 ----------
+function hpLine() { const p = G.p; return `체력 ${Math.ceil(p.hp)} / ${p.maxHp} · 재 ${G.run.ash} · 포션 ${p.potions}`; }
+function openMap() {
+  const R = G.run, M = runMap(), reach = reachable();
+  R.inNode = null; saveRun();
+  G.mode = 'map'; G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide');
+  $('mapA').textContent = `${ACTS[R.act].sub} · ${ACTS[R.act].name}`; $('mapH').textContent = hpLine(); $('mapP').textContent = perkText();
+  const svg = $('mapS'), NS = 'http://www.w3.org/2000/svg', X = c => 46 + c * 108, Y = y => 18 + y * 214;
+  svg.textContent = '';
+  const mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const onPath = new Set(R.done.concat(R.pos ? [R.pos] : []));
+  for (const o of Object.values(M.all)) for (const to of o.to) {
+    const b = M.all[to], cls = onPath.has(o.id) && onPath.has(to) ? 'e done' : o.id === R.pos && reach.includes(to) ? 'e next' : 'e';
+    svg.appendChild(mk('line', { x1: X(o.c), y1: Y(o.y), x2: X(b.c), y2: Y(b.y), class: cls }));
+  }
+  for (const o of Object.values(M.all)) {
+    const N = NODE[o.k], g = mk('g', { class: 'n' + (reach.includes(o.id) ? ' can' : '') + (onPath.has(o.id) ? ' past' : '') + (o.id === R.pos ? ' cur' : ''), transform: `translate(${X(o.c)},${Y(o.y)})`, tabindex: reach.includes(o.id) ? 0 : -1 });
+    const r = o.k === 'boss' ? 27 : 20;
+    g.appendChild(mk('circle', { r: r + 8, class: 'hit' }));
+    g.appendChild(mk('circle', { r, class: 'bg', style: `stroke:${N.col}` }));
+    const t = mk('text', { class: 'l', style: `fill:${N.col}`, dy: '.35em' }); t.textContent = N.l; g.appendChild(t);
+    const c = mk('text', { class: 'c', dy: r + 15 }); c.textContent = N.n; g.appendChild(c);
+    if (reach.includes(o.id)) {
+      const go = () => { sfx('ui'); enterNode(o); };
+      g.addEventListener('click', go); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(); });
+    }
+    svg.appendChild(g);
+  }
+  $('ov-map').classList.remove('hide');
+}
+function enterNode(o, resumed) {
+  const R = G.run; if (!o) { openMap(); return; }
+  R.pos = o.id; R.inNode = o.id; saveRun();
+  hideOv();
+  if (o.k === 'fight' || o.k === 'elite' || o.k === 'boss') { R.reward = o.k; G.mode = 'play'; startWave(nodeEncounter(o)); }
+  else if (o.k === 'rest') openRest();
+  else if (o.k === 'shop') openShop();
+  else openEvent(o, resumed);
+}
+// 칸을 마치면 지나온 길에 남기고 지도로
+function nodeDone() {
+  const R = G.run; if (R.pos && !R.done.includes(R.pos)) R.done.push(R.pos);
+  R.inNode = null; openMap();
+}
+
+// ---------- 전투 보상 ----------
 function waveDone() {
-  const lastWave = G.wave >= ACTS[G.act].waves.length - 1, lastAct = G.act >= ACTS.length - 1;
-  if (lastWave && lastAct) { G.result = true; clearRun(); showEnd(); return; }
-  openPerks(() => {
-    if (!lastWave) { G.mode = 'play'; startWave(G.wave + 1); }
-    else openStory(G.act + 1);
-  });
+  const R = G.run, k = R.reward || 'fight', W = curWave();
+  if (k === 'boss') {
+    gainAsh(70);
+    if (R.act >= ACTS.length - 1) { G.result = true; clearRun(); showEnd(); return; }
+    openPerks(() => { R.act++; R.pos = null; R.done = []; R.inNode = null; saveRun(); openStory(R.act); }, `${ACTS[R.act].sub} 보스 격파 · 재 +70`);
+    return;
+  }
+  const ash = k === 'ghost' ? 50 : k === 'elite' ? 45 + Math.floor(Math.random() * 10) : 16 + Math.floor(Math.random() * 10);
+  gainAsh(ash);
+  const sub = `${W.elite ? '정예' : '전투'} 승리 · 재 +${ash}`;
+  if (k === 'elite' || k === 'ghost') openPerks(() => openPerks(nodeDone, '정예 보상 · 두 번째 각인'), sub + ' · 각인 2개');
+  else openPerks(nodeDone, sub);
 }
-function openPerks(done) {
-  const pool = PERKS.filter(P => pk(P.id) < P.max).sort(() => Math.random() - .5).slice(0, 3);
+// 각인 선택. 건너뛰면 재 +20
+function openPerks(done, sub, list) {
+  const pool = list || rollPerks(3);
   if (!pool.length) { done(); return; }
   G.mode = 'perk';
   const box = $('perkC'); box.textContent = ''; box.classList.add('wait');
+  const pick = fn => { $('ov-perk').classList.add('hide'); fn(); done(); };
   for (const P of pool) {
-    const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('span'), l = document.createElement('em');
-    b.className = 'pk'; n.textContent = P.name; d.textContent = P.desc; l.textContent = P.max > 1 ? `${pk(P.id) + 1} / ${P.max}단계` : '고유';
+    const b = el('button', 'pk' + (P.oath ? ' oath' : '')), n = el('b', null, P.name), d = el('span', null, P.desc), l = el('em', null, list ? `강화 · ${pk(P.id) + 1} / ${P.max}단계` : perkLabel(P));
+    if (P.tag) b.style.setProperty('--tc', TAGS[P.tag].col);
     b.append(n, d, l);
-    b.addEventListener('click', () => { applyPerk(P.id); sfx('perk'); $('ov-perk').classList.add('hide'); done(); });
+    b.addEventListener('click', () => pick(() => { applyPerk(P.id); sfx('perk'); }));
     box.appendChild(b);
   }
-  const W = ACTS[G.act].waves[G.wave];
-  $('perkS').textContent = `${ACTS[G.act].sub} ${W.boss ? '보스' : `웨이브 ${G.wave + 1}`} 클리어 · 하나를 고르세요`;
+  $('perkK').onclick = () => pick(() => { gainAsh(20); sfx('ui'); });
+  $('perkS').textContent = (sub || '') + ' · 하나를 고르세요';
   $('ov-perk').classList.remove('hide');
   setTimeout(() => box.classList.remove('wait'), 600);   // 연타하던 손가락이 바로 고르지 않게
 }
 function perkText() {
-  const L = PERKS.filter(P => pk(P.id)).map(P => P.max > 1 ? `${P.name} ${pk(P.id)}` : P.name);
-  return L.length ? '각인: ' + L.join(' · ') : '아직 각인이 없습니다';
+  const L = [...PERKS, ...Object.values(OATHS)].filter(P => pk(P.id)).map(P => P.max > 1 ? `${P.name} ${pk(P.id)}` : P.name);
+  const T = Object.entries(TAGS).map(([t, v]) => `${v.n} ${Math.min(3, tagCount(t))}/3`).join(' · ');
+  return (L.length ? '각인: ' + L.join(' · ') : '아직 각인이 없습니다') + '  |  계열 ' + T;
 }
+
+// ---------- 휴식·상점·사건: 공용 선택 화면 ----------
+// opts: [{ n, d, cost?, ok?(), fn(done) }] 또는 그 목록을 만드는 함수(상점처럼 다시 그릴 때마다 새로 만듦)
+// fn 결과: 'stay' 화면 유지, 'wait' fn이 스스로 다음으로 넘어감, 'fight' 정예 전투, 문자열 결과 문장, 없음 칸 끝
+function openChoice(title, text, opts, leave) {
+  G.mode = 'choice';
+  $('chT').textContent = title; $('chP').textContent = text; $('chH').textContent = hpLine();
+  const box = $('chC'); box.textContent = '';
+  for (const o of typeof opts === 'function' ? opts() : opts) {
+    const can = (!o.cost || G.run.ash >= o.cost) && (!o.ok || o.ok()) && !o.sold;
+    const b = el('button', 'pk ch' + (o.sold ? ' sold' : '')); b.disabled = !can;
+    if (o.tag) b.style.setProperty('--tc', TAGS[o.tag].col);
+    b.append(el('b', null, o.n), el('span', null, o.d)); if (o.cost) b.append(el('em', 'cost', o.sold ? '구매함' : `재 ${o.cost}`));
+    b.addEventListener('click', () => {
+      sfx('ui'); if (o.cost) G.run.ash -= o.cost;
+      const r = o.fn(() => nodeDone());
+      if (r === 'stay') { openChoice(title, text, opts, leave); return; }
+      if (r === 'wait') { $('ov-choice').classList.add('hide'); return; }
+      if (r === 'fight') { $('ov-choice').classList.add('hide'); G.run.reward = 'ghost'; G.mode = 'play'; startWave(genEncounter(G.run.seed, G.run.act, Math.min(5, runMap().all[G.run.pos].c + 1), true, 9)); return; }
+      if (typeof r === 'string') { openChoice(title, r, [], '계속'); return; }
+      $('ov-choice').classList.add('hide'); nodeDone();
+    });
+    box.appendChild(b);
+  }
+  const lb = $('chL'); lb.hidden = !leave; lb.textContent = leave || '';
+  lb.onclick = () => { sfx('ui'); $('ov-choice').classList.add('hide'); nodeDone(); };
+  $('ov-choice').classList.remove('hide');
+}
+function openRest() {
+  const p = G.p, up = PERKS.filter(P => pk(P.id) && pk(P.id) < P.max);
+  openChoice('휴식', '모닥불 앞에서 숨을 고른다. 하나만 할 수 있다.', [
+    { n: '쉰다', d: `체력 40% 회복 (+${Math.round(p.maxHp * .4)})`, fn: () => { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * .4); } },
+    { n: '단련한다', d: up.length ? '가진 각인 하나를 한 단계 강화' : '강화할 수 있는 각인이 없음', ok: () => up.length > 0,
+      fn: done => { openPerks(done, '단련', up.sort(() => Math.random() - .5).slice(0, 3)); return 'wait'; } },
+  ]);
+}
+function openShop() {
+  const stock = () => rollPerks(3).filter(P => !P.oath).map(P => ({ P, sold: false }));
+  let offers = stock(), healed = false;
+  openChoice('상점', '재를 받고 물건을 파는 떠돌이 상인. "골라 보게."', () => [
+    ...offers.map(o => ({ n: o.P.name, d: o.P.desc, tag: o.P.tag, cost: 55, sold: o.sold, ok: () => pk(o.P.id) < o.P.max,
+      fn: () => { applyPerk(o.P.id); o.sold = true; sfx('perk'); return 'stay'; } })),
+    { n: '포션', d: `포션 +1 (지금 ${G.p.potions}개, 최대 6)`, cost: 30, ok: () => G.p.potions < 6, fn: () => { G.p.potions++; return 'stay'; } },
+    { n: '치료', d: '체력 35% 회복 (한 번)', cost: 40, sold: healed, ok: () => G.p.hp < G.p.maxHp, fn: () => { G.p.hp = Math.min(G.p.maxHp, G.p.hp + G.p.maxHp * .35); healed = true; return 'stay'; } },
+    { n: '다시 진열', d: '팔지 않은 각인을 새로 바꿈', cost: 15, fn: () => { const keep = offers.filter(o => o.sold); offers = keep.concat(stock().filter(o => !keep.some(k => k.P.id === o.P.id)).slice(0, 3 - keep.length)); return 'stay'; } },
+  ], '떠나기');
+}
+function openEvent(o) {
+  const r = mkRng(G.run.seed * 17 + G.run.act * 131 + o.c * 7 + o.i), E = rpick(r, EVENTS);
+  openChoice(E.t, E.d, E.o.map(x => ({ n: x.n, d: x.d, ok: x.ok, fn: x.fn })));
+}
+
 function togglePause() {
   if (G.mode !== 'play' || fsGate) return;
   paused = !paused; $('ov-pause').classList.toggle('hide', !paused); sfx('ui');
-  if (paused) { $('perkL').textContent = perkText(); $('retryB').textContent = retryLabel(); }
+  if (paused) { $('perkL').textContent = perkText(); $('retryB').textContent = '판 포기'; giveUpArm = 0; }
+}
+let giveUpArm = 0;
+function giveUp() {
+  const b = $('retryB');
+  if (performance.now() - giveUpArm > 2500) { giveUpArm = performance.now(); b.textContent = '정말 포기? 한 번 더 누르기'; return; }
+  paused = false; G.result = false; G.gaveUp = true; clearRun(); showEnd();
 }
 function showEnd() {
-  G.mode = 'end'; const s = G.stats, win = G.result;
-  $('endT').textContent = win ? '맹세 완수' : '쓰러짐';
-  $('endS').textContent = win ? VICTORY_TEXT : `${ACTS[G.act].sub} ${ACTS[G.act].name} · ${curWave().boss ? '보스전' : `웨이브 ${G.wave + 1}`}에서 쓰러졌습니다. 마지막 저장 지점부터 다시 할 수 있습니다.`;
+  G.mode = 'end'; hideOv(); clearRun(); const s = G.stats, win = G.result, R = G.run;   // 판이 끝나면(승리·사망·포기) 저장도 끝
+  const where = R ? `${ACTS[R.act].sub} ${ACTS[R.act].name}` : '';
+  $('endT').textContent = win ? '맹세 완수' : G.gaveUp ? '판 포기' : '쓰러짐';
+  $('endS').textContent = win ? VICTORY_TEXT : `${where}에서 ${G.gaveUp ? '판을 포기했습니다' : '쓰러졌습니다'}. 새 판은 다른 지도와 적으로 시작합니다.`;
   const items = [['플레이 시간', fmtTime(s.time)], ['처치', s.kills], ['최대 콤보', s.maxCombo], ['패링', s.parry], ['완벽 회피', s.perfect], ['처형', s.exec]];
   const box = $('stats'); box.textContent = '';
-  for (const [k, v] of items) { const d = document.createElement('div'), b = document.createElement('b'), sp = document.createElement('span'); b.textContent = v; sp.textContent = k; d.append(b, sp); box.appendChild(d); }
-  $('againB').hidden = win; $('againB').textContent = retryLabel();
-  $('allB').textContent = win ? '처음부터 다시' : '처음부터';
+  for (const [k, v] of items) { const d = el('div'); d.append(el('b', null, v), el('span', null, k)); box.appendChild(d); }
+  $('endP').textContent = perkText();
+  $('allB').textContent = '새 판 시작';
+  G.gaveUp = false;
   $('ov-end').classList.remove('hide');
 }
 function refreshTitle() {
   const sv = loadRun(), b = $('contB');
-  b.hidden = !sv; if (sv) b.textContent = `이어하기 · ${ckptName(sv)}`;
+  b.hidden = !sv; if (sv) b.textContent = `이어하기 · ${ACTS[sv.act].sub}${sv.inNode ? ' 전투 다시' : ' 지도'}`;
 }
 
 // ---------- 전체화면 ----------
@@ -253,10 +358,8 @@ function start(data) {
   refreshTitle();
   $('startB').addEventListener('click', play);
   $('contB').addEventListener('click', continueRun);
-  $('againB').addEventListener('click', retryAct);
   $('allB').addEventListener('click', play);
-  $('restartB').addEventListener('click', play);
-  $('retryB').addEventListener('click', retryAct);
+  $('retryB').addEventListener('click', giveUp);
   $('stB').addEventListener('click', storyGo);
   $('resumeB').addEventListener('click', togglePause);
   // 상단 버튼: 조이스틱을 잡은 채(두 번째 손가락) 탭하면 브라우저가 click을 만들지 않으므로 손을 뗄 때 직접 처리
@@ -269,7 +372,7 @@ function start(data) {
   $('fsGoB').addEventListener('click', () => { if (!fsEl()) toggleFs(); });
   // 모바일 가로: 메뉴 버튼(새로 시작·이어하기·계속 등)을 누를 때 전체화면도 함께 켬 (버튼 탭이어야 브라우저가 허용)
   document.addEventListener('click', e => {
-    const b = e.target.closest?.('.go, .pk'); if (!b || /^(startFsB|pauseFsB|fsGoB)$/.test(b.id)) return;
+    const b = e.target.closest?.('.go, .pk, #mapS .n.can'); if (!b || /^(startFsB|pauseFsB|fsGoB)$/.test(b.id)) return;
     if (fsGateNeeded()) toggleFs();
   }, true);
   $('startFsB').addEventListener('click', () => { if (!fsEl()) toggleFs(); loadRun() ? continueRun() : play(); });

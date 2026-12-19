@@ -553,7 +553,7 @@ function mixUpdate(now) {
   const m = G.mode, dead = m === 'play' && G.p && G.p.st === 'dead';
   const mv = settings.musVol * .6 * (dead ? .2 : 1) * (paused ? .6 : 1);
   AU.mus.gain.setTargetAtTime(mv, now, .3); AU.musWet.gain.setTargetAtTime(mv * .8, now, .3);
-  AU.musF.frequency.setTargetAtTime(paused ? 650 : m === 'perk' ? 2600 : 18000, now, .25);
+  AU.musF.frequency.setTargetAtTime(paused ? 650 : m === 'perk' || m === 'map' || m === 'choice' ? 2600 : 18000, now, .25);
   AU.sfx.gain.setTargetAtTime(settings.sfxVol, now, .05); AU.sfxWet.gain.setTargetAtTime(settings.sfxVol * .5, now, .05);
 }
 function audioTick() {

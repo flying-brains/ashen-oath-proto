@@ -119,44 +119,47 @@ const ACTS = [
 ];
 const VICTORY_TEXT = '맹세를 깬 자가 무너지고, 첨탑의 불꽃이 다시 타오른다. 재가 된 기사들의 맹세도 이제 쉴 곳을 얻었다.';
 
-// 각인: 웨이브를 깰 때마다 셋 중 하나를 고름
+// 각인: 전투를 이기면 셋 중 하나를 고름. tag: 계열(run.js의 TAGS) — 한 계열 3개를 모으면 맹세 각인
 const PERKS = [
   { id: 'atk', name: '잿불 칼날', desc: '모든 공격 피해 +15%', max: 5 },
   { id: 'hp', name: '강철 맹세', desc: '최대 체력 +40, 체력 모두 회복', max: 4 },
-  { id: 'parry', name: '반사 신경', desc: '패링 판정 시간 +0.07초', max: 2 },
-  { id: 'dodge', name: '세 번째 발걸음', desc: '회피 충전 +1', max: 1 },
-  { id: 'trail', name: '불꽃 발자국', desc: '회피한 자리에 불길이 남아 적을 태움', max: 2 },
-  { id: 'pblast', name: '맹세의 메아리', desc: '패링 성공 시 주변에 충격파', max: 3 },
-  { id: 'chain', name: '처형 연쇄', desc: '처형하면 주변 적의 붕괴 게이지가 크게 깎임', max: 2 },
-  { id: 'mom', name: '타오르는 기세', desc: '기세 획득량 +30%', max: 3 },
-  { id: 'awk', name: '긴 각성', desc: '각성 지속 시간 +3초', max: 2 },
+  { id: 'parry', name: '반사 신경', desc: '패링 판정 시간 +0.07초', max: 2, tag: 'parry' },
+  { id: 'dodge', name: '세 번째 발걸음', desc: '회피 충전 +1', max: 1, tag: 'dodge' },
+  { id: 'trail', name: '불꽃 발자국', desc: '회피한 자리에 불길이 남아 적을 태움', max: 2, tag: 'dodge' },
+  { id: 'pblast', name: '맹세의 메아리', desc: '패링 성공 시 주변에 충격파', max: 3, tag: 'parry' },
+  { id: 'chain', name: '처형 연쇄', desc: '처형하면 주변 적의 붕괴 게이지가 크게 깎임', max: 2, tag: 'exec' },
+  { id: 'mom', name: '타오르는 기세', desc: '기세 획득량 +30%', max: 3, tag: 'mom' },
+  { id: 'awk', name: '긴 각성', desc: '각성 지속 시간 +3초', max: 2, tag: 'mom' },
   { id: 'pot', name: '포션 주머니', desc: '포션 +2개', max: 3 },
-  { id: 'heal', name: '치유의 재', desc: '웨이브 클리어 회복 +12%', max: 3 },
-  { id: 'brk', name: '부수는 자', desc: '붕괴 피해 +25%', max: 3 },
-  { id: 'long', name: '처형인의 시간', desc: '붕괴 상태가 1.5초 더 지속', max: 2 },
+  { id: 'heal', name: '치유의 재', desc: '전투 승리 회복 +10%', max: 3 },
+  { id: 'brk', name: '부수는 자', desc: '붕괴 피해 +25%', max: 3, tag: 'exec' },
+  { id: 'long', name: '처형인의 시간', desc: '붕괴 상태가 1.5초 더 지속', max: 2, tag: 'exec' },
   { id: 'last', name: '마지막 맹세', desc: '막마다 한 번, 쓰러질 피해를 견딤', max: 1 },
   { id: 'wave', name: '잿불 초승달', desc: '4타째 공격이 관통하는 불꽃 참격을 날림', max: 3 },
-  { id: 'dash', name: '균열 가속', desc: '돌격 재사용 대기 -35%, 돌격 피해 2배', max: 1 },
-  { id: 'whirl', name: '큰 회오리', desc: '회오리 범위 +30%, 4회 타격', max: 1 },
-  { id: 'stance', name: '흔들림 없는 자세', desc: '자세 재사용 대기 -40%, 반격 피해 +60%', max: 1 },
-  { id: 'crit', name: '날카로운 눈', desc: '치명타 확률 +10%', max: 3 },
-  { id: 'reflect', name: '되받아치기', desc: '튕겨낸 투사체 피해 2배, 관통', max: 1 },
+  { id: 'dash', name: '균열 가속', desc: '돌격 재사용 대기 -35%, 돌격 피해 2배', max: 1, tag: 'mom' },
+  { id: 'whirl', name: '큰 회오리', desc: '회오리 범위 +30%, 4회 타격', max: 1, tag: 'mom' },
+  { id: 'stance', name: '흔들림 없는 자세', desc: '자세 재사용 대기 -40%, 반격 피해 +60%', max: 1, tag: 'parry' },
+  { id: 'crit', name: '날카로운 눈', desc: '치명타 확률 +10%', max: 3, tag: 'exec' },
+  { id: 'reflect', name: '되받아치기', desc: '튕겨낸 투사체 피해 2배, 관통', max: 1, tag: 'parry' },
   { id: 'thorn', name: '가시 갑옷', desc: '맞으면 주변 적에게 반사 피해', max: 2 },
-  { id: 'charge', name: '빠른 차지', desc: '차지 시간 -30%', max: 1 },
+  { id: 'charge', name: '빠른 차지', desc: '차지 시간 -30%', max: 1, tag: 'exec' },
   { id: 'vamp', name: '피의 맹세', desc: '적을 때릴 때마다 체력 1 회복', max: 3 },
-  { id: 'start', name: '불씨 간직', desc: '웨이브 시작 시 기세 1칸', max: 1 },
+  { id: 'start', name: '불씨 간직', desc: '전투 시작 시 기세 1칸', max: 1, tag: 'mom' },
+  { id: 'drec', name: '바람의 발', desc: '회피 충전 시간 -35%', max: 1, tag: 'dodge' },
+  { id: 'pdcrit', name: '그림자 걸음', desc: '완벽 회피 후 다음 공격 2번이 치명타', max: 1, tag: 'dodge' },
 ];
 
 const G = { mode: 'title', t: 0, p: null, en: [], proj: [], fx: [], parts: [], nums: [], zones: [], hz: [],
   act: 0, wave: 0, groups: [], pending: [], spawnT: 0, nextT: 0, envT: 0, cleared: false, hitstop: 0, slowT: 0, tokens: { m: 0, r: 0 },
-  hurtFlash: 0, stats: null, swId: 0, buzzed: false, ckpt: null };
+  hurtFlash: 0, stats: null, swId: 0, buzzed: false, run: null, W: null };
 let eid = 0;
 const pk = id => (G.p && G.p.perks[id]) || 0;
 const maxDodges = () => 2 + pk('dodge');
 const chargeK = () => pk('charge') ? .7 : 1;
-const skillCd = i => SKILLS[i].cd * (i === 0 && pk('dash') ? .65 : i === 2 && pk('stance') ? .6 : 1);
+const skillCd = i => SKILLS[i].cd * (i === 0 && pk('dash') ? .65 : i === 2 && pk('stance') ? .6 : 1) * (pk('oath_mom') ? .6 : 1);
+const dodgeT = () => 1.5 * (pk('drec') ? .65 : 1);
 
-// save: 막 시작 시점의 체크포인트 (없으면 새 게임)
+// save: run.js의 판 저장 (없으면 새 판)
 function newGame(save) {
   Object.assign(G, { t: 0, en: [], proj: [], fx: [], parts: [], nums: [], zones: [], hz: [], hitstop: 0, slowT: 0, hurtFlash: 0,
     tokens: { m: 0, r: 0 }, nextT: 0, endT: 0, swId: 0, groups: [], pending: [], cleared: false, result: false });
@@ -164,24 +167,20 @@ function newGame(save) {
   G.p = { x: 0, y: 0, face: .785, hp: 200, maxHp: 200, st: 'idle', t: 0, combo: 0, comboWin: 0, hit: null, hitDone: false, queued: false,
     dodges: 2, dodgeRe: 0, iframe: 0, dodgeAt: -9, ddx: 0, ddy: 0, mom: 0, momSw: -1, lastHitT: -9, awaken: 0, crit: false,
     potions: 3, potCd: 0, cd: [0, 0, 0], holdT: -1, chargeLv: 0, sarmor: false, skill: null, kx: 0, ky: 0, flash: 0, execE: null, walk: 0,
-    perks: {}, lastOath: false };
+    perks: {}, lastOath: false, critN: 0, echo: null };
   if (save) {
     G.p.perks = Object.assign({}, save.perks); G.p.maxHp = save.maxHp; G.p.potions = save.potions;
     Object.assign(G.stats, save.stats, { combo: 0, comboT: 0 });
   }
   beginAct(save ? save.act : 0);
+  if (save) G.p.hp = Math.min(G.p.maxHp, save.hp || G.p.maxHp);
 }
 function beginAct(i) {
   const p = G.p;
   Object.assign(G, { act: i, wave: 0, en: [], proj: [], zones: [], hz: [], fx: [], parts: [], nums: [], groups: [], pending: [], cleared: false, tokens: { m: 0, r: 0 } });
-  p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.hp = p.maxHp; p.mom = 0; p.awaken = 0; p.cd = [0, 0, 0]; p.dodges = maxDodges();
+  p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.mom = 0; p.awaken = 0; p.cd = [0, 0, 0]; p.dodges = maxDodges();
   p.potions = Math.max(p.potions, 3); p.lastOath = pk('last') > 0; p.crit = false;
   setTheme(ACTS[i].theme);
-}
-const isCkptWave = i => i === 4 || !!ACTS[G.act].waves[i].boss;   // 막 시작·중간(웨이브 5)·보스전 직전
-function checkpoint() {
-  const p = G.p;
-  return { act: G.act, wave: isCkptWave(G.wave) ? G.wave : 0, perks: Object.assign({}, p.perks), maxHp: p.maxHp, potions: p.potions, stats: Object.assign({}, G.stats) };
 }
 
 // ---------- 공용 ----------
@@ -281,6 +280,8 @@ function pressDodge() {
 function perfectDodge() {
   const p = G.p; if (p.perfectUsed) return; p.perfectUsed = true;
   G.slowT = .5; p.crit = true; gainMom(15); G.stats.perfect++;
+  if (pk('pdcrit')) p.critN = 2;
+  if (pk('oath_dodge')) p.echo = { x: p.x, y: p.y, n: 3, t: .12 };
   addText(p.x, p.y, '완벽 회피', '#9fd4ff', true); addLightFx(p.x, p.y, 4.5, '120,180,255', .7, .5); sfx('perfect'); hbuzz(25);
 }
 function gainMom(v) { const p = G.p; const was = p.mom; v *= 1 + .3 * pk('mom'); p.mom = Math.min(100, p.mom + v); if (was < 100 && p.mom >= 100) { addText(p.x, p.y, '기세 최대', '#ffd23f', true); buzz([20, 40, 20]); } }
@@ -289,7 +290,7 @@ function useSkill(i, aim) {
   const p = G.p, S = SKILLS[i];
   if (!canAct()) return;
   if (p.cd[i] > 0 || p.mom < S.cost - .01) { buzz(8); return; }
-  p.mom -= S.cost; p.cd[i] = skillCd(i); p.holdT = -1; p.chargeLv = 0; p.st = 'skill'; p.t = 0; sfx('skill');
+  p.mom -= S.cost * (pk('oath_mom') ? 2 / 3 : 1); p.cd[i] = skillCd(i); p.holdT = -1; p.chargeLv = 0; p.st = 'skill'; p.t = 0; sfx('skill');
   if (i === 0) {
     let a, len = 5;
     if (aim) a = Math.atan2(aim.y, aim.x);
@@ -336,8 +337,14 @@ function updatePlayer(dt) {
   const p = G.p;
   p.t += dt; p.iframe = Math.max(0, p.iframe - dt); p.potCd = Math.max(0, p.potCd - dt); p.flash = Math.max(0, p.flash - dt);
   for (let i = 0; i < 3; i++) p.cd[i] = Math.max(0, p.cd[i] - dt);
-  if (p.dodges < maxDodges()) { p.dodgeRe += dt; if (p.dodgeRe >= 1.5) { p.dodges++; p.dodgeRe = 0; } }
+  if (p.dodges < maxDodges()) { p.dodgeRe += dt; if (p.dodgeRe >= dodgeT()) { p.dodges++; p.dodgeRe = 0; } }
   if (p.awaken > 0) p.awaken -= dt;
+  if (p.echo && (p.echo.t -= dt) <= 0) {   // 잔영의 맹세: 완벽 회피한 자리에서 주변을 3번 벰
+    const E = p.echo, sw = ++G.swId; E.n--; E.t = .22;
+    for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(E, e) < 2.4 + e.T.r) dealDamage(e, 16, 12, { kb: 2, mom: 0, nocrit: 1, sw, hs: .02 });
+    addFx({ k: 'slash', x: E.x, y: E.y, a: E.n * 2.1, r: 2.4, arc: 360, dur: .24, col: '#9fd4ff' }); sfx('swing');
+    if (E.n <= 0) p.echo = null;
+  }
   if (p.comboWin > 0) p.comboWin -= dt;
   if (G.t - p.lastHitT > 8 && p.mom > 0 && p.mom < 100) p.mom = Math.max(0, p.mom - 6 * dt);
   p.x += p.kx * dt; p.y += p.ky * dt; const dec = Math.pow(.002, dt); p.kx *= dec; p.ky *= dec;
@@ -397,7 +404,8 @@ function updatePlayer(dt) {
         dealDamage(e, e.T.boss ? e.maxHp * .06 + 40 : Math.max(90, e.maxHp * .45), 0, { exec: 1, heavy: 1, kb: 6, hs: .16, nocrit: 1 });
         if (pk('chain')) for (const o of G.en) if (o !== e && o.st !== 'dead' && o.st !== 'spawn' && o.st !== 'broken' && dist(o, e) < 4.5) { o.brk -= o.maxBrk * .35 * pk('chain'); if (o.brk <= 0 && o.hp > 0) breakEnemy(o); }
         if (e.st !== 'dead' && e.st !== 'roar') { e.st = 'stagger'; e.stun = 1; e.t = 0; e.brk = e.maxBrk; }
-        p.hp = Math.min(p.maxHp, p.hp + p.maxHp * .08); gainMom(30); G.stats.exec++;
+        p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (pk('oath_exec') ? .23 : .08)); gainMom(30); G.stats.exec++;
+        if (pk('oath_exec')) p.awaken = Math.max(p.awaken, 4);
         shake(8); buzz([40, 30, 70]); sfx('exec'); burst(e.x, e.y, 30, '#ffb35a', 6, 7);
         addFx({ k: 'ring', x: e.x, y: e.y, r0: .3, r1: 3, dur: .4, col: '#ffd23f' }); addText(e.x, e.y, '처형', '#ffd23f', true);
         decal(e.x, e.y, 'scorch', 1.4); decal(e.x, e.y, 'crack', 1.2); addLightFx(e.x, e.y, 5.5, '255,200,90', 1, .5);
@@ -471,6 +479,7 @@ function parrySuccess(e, proj) {
   if (proj) { proj.vx *= -1.4; proj.vy *= -1.4; proj.friendly = true; proj.life = 1.2; proj.dmg = Math.max(24, proj.dmg * 1.4) * (pk('reflect') ? 2 : 1); if (pk('reflect')) { proj.pierce = true; proj.hit = new Set(); } }
   else { releaseTok(e); dealDamage(e, 8, 40, { mom: 0, nocrit: 1 }); if (e.st !== 'broken' && e.st !== 'dead') { e.st = 'stagger'; e.stun = 1.1; e.t = 0; e.atk = null; } }
   p.crit = true; gainMom(20); G.stats.parry++; p.st = 'idle'; p.iframe = .2;
+  if (pk('oath_parry')) { p.iframe = 1.5; p.critN = 3; addText(p.x, p.y, '불굴', '#ffe7a0', true); }
   if (pk('pblast')) { const sw = ++G.swId; for (const o of G.en) if (o.st !== 'dead' && o.st !== 'spawn' && dist(o, p) < 3) dealDamage(o, 20 * pk('pblast'), 22 * pk('pblast'), { kb: 5, mom: 0, nocrit: 1, sw }); addFx({ k: 'ring', x: p.x, y: p.y, r0: .5, r1: 3, dur: .3, col: '#fff3b0' }); }
   const t = proj || e; addText(t.x, t.y, '패링!', '#ffd23f', true);
   addFx({ k: 'spark', x: (p.x + t.x) / 2, y: (p.y + t.y) / 2, dur: .3 }); addLightFx((p.x + t.x) / 2, (p.y + t.y) / 2, 4.5, '255,240,170', .9, .35); burst((p.x + t.x) / 2, (p.y + t.y) / 2, 16, '#fff3b0', 5, 4);
@@ -498,7 +507,7 @@ function dealDamage(e, dmg, brk, o = {}) {
   let crit = false;
   if (!o.env) {
     dmg *= 1 + .15 * pk('atk'); brk *= 1 + .25 * pk('brk');
-    if (!o.nocrit && !o.dot && (p.crit || Math.random() < .1 * pk('crit'))) { dmg *= 2; crit = true; p.crit = false; }
+    if (!o.nocrit && !o.dot && (p.crit || p.critN > 0 || Math.random() < .1 * pk('crit'))) { dmg *= 2; crit = true; if (p.crit) p.crit = false; else if (p.critN > 0) p.critN--; }
     if (p.awaken > 0) brk *= 2;
   }
   if (T.boss) brk *= .5;   // 보스는 붕괴 저항
@@ -556,7 +565,7 @@ function spawnEnemy(type, near) {
   do { const a = rand(0, TAU), d = rand(d0, d1); x = c.x + Math.cos(a) * d; y = c.y + Math.sin(a) * d; tries++; }
   while ((Math.abs(x) > ARENA - .5 || Math.abs(y) > ARENA - .5) && tries < 30);
   x = clamp(x, -ARENA + .5, ARENA - .5); y = clamp(y, -ARENA + .5, ARENA - .5);
-  const hp = Math.round(T.hp * (T.boss ? 1 : A.hp));
+  const hp = Math.round(T.hp * (T.boss ? 1 : A.hp * ((G.W && G.W.hpK) || 1)));
   G.en.push({ id: ++eid, type, T, x, y, hp, maxHp: hp, brk: T.brk, maxBrk: T.brk, st: 'spawn', t: 0, cd: rand(.6, 1.6),
     face: angTo({ x, y }, p), atk: null, tok: null, kx: 0, ky: 0, flash: 0, orbit: Math.random() < .5 ? 1 : -1, lastHit: -9, walk: rand(0, 9), held: 0,
     dmgMul: T.boss ? 1 : A.dmg, cdMul: T.boss ? 1 : A.cd, atks: T.atk, bdur: 4, z: 0, minion: !!near });
@@ -798,13 +807,15 @@ function separate() {
 }
 
 // ---------- 웨이브 ----------
-const curWave = () => ACTS[G.act].waves[G.wave];
-function startWave(i) {
-  const W = ACTS[G.act].waves[i], p = G.p;
-  G.wave = i; G.groups = W.g.map(g => g.slice()); G.pending = G.groups.shift(); G.spawnT = 1.4; G.cleared = false; G.envT = 5; G.reT = 14;
-  if (W.boss) showBanner(ETYPES[W.boss].name, W.sub); else showBanner(`웨이브 ${i + 1}`, W.sub);
+const curWave = () => G.W;
+// W: { g: 증원 묶음들, boss?, elite?, hpK?, sub? } — run.js가 지도 칸에 맞춰 만듦
+function startWave(W) {
+  const p = G.p;
+  G.W = W; G.groups = W.g.map(g => g.slice()); G.pending = G.groups.shift(); G.spawnT = 1.4; G.cleared = false; G.envT = 5; G.reT = 14;
+  G.en = []; G.proj = []; G.zones = []; G.hz = []; G.tokens = { m: 0, r: 0 }; G.endT = 0;
+  p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.awaken = 0; p.cd = [0, 0, 0]; p.dodges = maxDodges(); p.crit = false; p.critN = 0; p.echo = null; p.iframe = 0;
+  if (W.boss) showBanner(ETYPES[W.boss].name, W.sub); else showBanner(W.elite ? '정예' : '전투', W.sub || encounterSub(W));
   if (pk('start')) p.mom = Math.max(p.mom, MOM_BAR);
-  if (isCkptWave(i) && G.mode === 'play') saveRun();   // 중간·보스전 직전 체크포인트
   sfx('wave');
 }
 function waveLeft() { return G.en.filter(e => e.st !== 'dead').length + G.pending.length + G.groups.reduce((s, g) => s + g.length, 0); }
@@ -817,8 +828,8 @@ function updateWaves(dt) {
   if (n || G.groups.length) return;
   if (!G.cleared) {
     G.cleared = true; G.nextT = 1.6; G.hz = [];
-    const p = G.p, h = .2 + .12 * pk('heal'); p.hp = Math.min(p.maxHp, p.hp + p.maxHp * h);
-    showBanner(curWave().boss ? '보스 격파' : '웨이브 클리어', `체력 ${Math.round(h * 100)}% 회복`);
+    const p = G.p, h = curWave().boss ? 1 : .12 + .1 * pk('heal'); p.hp = Math.min(p.maxHp, p.hp + p.maxHp * h);
+    showBanner(curWave().boss ? '보스 격파' : '승리', curWave().boss ? '체력 모두 회복' : `체력 ${Math.round(h * 100)}% 회복`);
     if (!curWave().boss) sfx('clear');
   } else if ((G.nextT -= dt) <= 0) { G.nextT = 99; waveDone(); }
 }
