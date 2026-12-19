@@ -123,6 +123,8 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
 #mapS .n.past .bg{fill:#3a2418;opacity:.9}#mapS .n.past .l,#mapS .n.past .c{opacity:.8}
 #mapS .n.cur .bg{stroke:#fff!important;stroke-width:3}
 #mapS .n.can{cursor:pointer}#mapS .n.can .bg{opacity:1;stroke-width:3;fill:#2a1d22;animation:can 1s ease-in-out infinite alternate}#mapS .n.can .l,#mapS .n.can .c{opacity:1}#mapS .n.can .c{fill:#f6e7cb}
+#mapS .n .ic{opacity:.5;filter:saturate(.45) brightness(.8)}#mapS .n.boss .ic{opacity:.85;filter:saturate(.8)}#mapS .n.past .ic{opacity:.75;filter:grayscale(.6) brightness(.65)}#mapS .n.can .ic,#mapS .n.cur .ic{opacity:1;filter:none}
+#mapS .n .bg{fill:none}#mapS .n.past .bg{fill:none;opacity:0}#mapS .n.can .bg{fill:none}
 #mapS .n.can:focus-visible{outline:none}#mapS .n.can:focus-visible .bg{stroke:var(--gold)!important}
 @keyframes can{to{filter:drop-shadow(0 0 6px #ffd23f)}}
 .pl{font-size:12px!important;color:#9d8f7c!important;margin:4px 0!important}
@@ -180,7 +182,7 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
     <div class="how">
       <div><b>왼쪽 화면 드래그</b> 이동 (조이스틱)</div>
       <div><b>공격</b> 탭: 4타 콤보 · 길게: 차지</div>
-      <div><b>회피</b> 노란 공격 직전에 방향 없이 누르면 패링 · 방향을 누르고 있으면 언제나 회피</div>
+      <div><b>회피</b> 노란 공격 직전에 누르면 패링 (방향 입력 중엔 회피)</div>
       <div><b>붕괴 게이지</b>가 깨지면 공격 버튼이 처형으로</div>
       <div><b>돌격</b> 탭: 자동 조준 · 드래그: 방향 지정</div>
       <div><b>기세 100</b>이면 낙인(궁극기) + 각성</div>

@@ -156,12 +156,12 @@ function openMap() {
     svg.appendChild(mk('line', { x1: X(o.c), y1: Y(o.y), x2: X(b.c), y2: Y(b.y), class: cls }));
   }
   for (const o of Object.values(M.all)) {
-    const N = NODE[o.k], g = mk('g', { class: 'n' + (reach.includes(o.id) ? ' can' : '') + (onPath.has(o.id) ? ' past' : '') + (o.id === R.pos ? ' cur' : ''), transform: `translate(${X(o.c)},${Y(o.y)})`, tabindex: reach.includes(o.id) ? 0 : -1 });
-    const r = o.k === 'boss' ? 27 : 20;
+    const N = NODE[o.k], g = mk('g', { class: 'n' + (o.k === 'boss' ? ' boss' : '') + (reach.includes(o.id) ? ' can' : '') + (onPath.has(o.id) ? ' past' : '') + (o.id === R.pos ? ' cur' : ''), transform: `translate(${X(o.c)},${Y(o.y)})`, tabindex: reach.includes(o.id) ? 0 : -1 });
+    const r = o.k === 'boss' ? 30 : 22, ir = r * 1.28;   // 칸 아이콘(assets/map-*.webp)은 가장자리 장식까지 포함해 원보다 조금 큼
     g.appendChild(mk('circle', { r: r + 8, class: 'hit' }));
-    g.appendChild(mk('circle', { r, class: 'bg', style: `stroke:${N.col}` }));
-    const t = mk('text', { class: 'l', style: `fill:${N.col}`, dy: '.35em' }); t.textContent = N.l; g.appendChild(t);
-    const c = mk('text', { class: 'c', dy: r + 15 }); c.textContent = N.n; g.appendChild(c);
+    g.appendChild(mk('circle', { r: r + 3, class: 'bg', style: `stroke:${N.col}` }));
+    g.appendChild(mk('image', { href: `assets/map-${o.k}.webp`, x: -ir, y: -ir, width: ir * 2, height: ir * 2, class: 'ic' }));
+    const c = mk('text', { class: 'c', dy: r + 16 }); c.textContent = N.n; g.appendChild(c);
     if (reach.includes(o.id)) {
       const go = () => { sfx('ui'); enterNode(o); };
       g.addEventListener('click', go); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(); });
