@@ -155,7 +155,7 @@ function drawGround() {
   for (const e of G.en) {
     if (e.st !== 'wind') continue;
     const A = e.atk, f = clamp(e.t / A.wind, 0, 1), col = A.par ? '255,210,63' : '255,59,74';
-    if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon') {
+    if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage') {
       ctx.strokeStyle = `rgba(190,110,255,${.4 + f * .5})`; ctx.lineWidth = .08; ctx.setLineDash([.25, .15]);
       ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(G.t * 3); ctx.beginPath(); ctx.arc(0, 0, .7 + f * .6, 0, TAU); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
       continue;
@@ -176,6 +176,15 @@ function drawGround() {
         ctx.fillStyle = `rgba(${col},${.08 + f * .25})`; ctx.fillRect(.6, -.18, 7 * f, .36);
         ctx.strokeStyle = `rgba(${col},.55)`; ctx.strokeRect(.6, -.18, 7, .36); ctx.restore();
       }
+    } else if (A.k === 'fissure' || A.k === 'cross') {   // 균열·십자 불길: 갈래마다 길쭉한 띠 (빨강 점선)
+      const rays = A.k === 'cross' ? [0, 1, 2, 3].map(k => k * Math.PI / 2) : Array.from({ length: A.fan }, (_, k) => A.fan > 1 ? (k / (A.fan - 1) - .5) * .9 : 0);
+      const w = A.k === 'cross' ? 1.1 : 1.6, L = A.r;
+      for (const r of rays) {
+        ctx.save(); ctx.rotate(r);
+        ctx.fillStyle = `rgba(${col},.10)`; ctx.fillRect(.5, -w / 2, L, w);
+        ctx.fillStyle = `rgba(${col},.32)`; ctx.fillRect(.5, -w / 2, L * f, w);
+        ctx.strokeStyle = `rgba(${col},.7)`; ctx.strokeRect(.5, -w / 2, L, w); ctx.restore();
+      }
     } else if (A.k === 'ring') {
       ctx.strokeStyle = `rgba(${col},${.5 + f * .4})`; ctx.lineWidth = .12;
       for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(0, 0, .8 + ((f + i * .5) % 1) * 2.6, 0, TAU); ctx.stroke(); }
@@ -188,13 +197,14 @@ function drawGround() {
   }
   // 바닥 위험 표식 (항상 빨강 점선 = 피해야 함)
   for (const h of G.hz) {
+    if (h.t < h.show) continue;   // 늦게 드러나는 표식 (십자 불길의 다음 갈래)
     const tint = hex2rgb(HZ_COL[h.kind]);
     ctx.save(); ctx.translate(h.x, h.y);
     if (h.done) {
       const k = (h.t - h.wind) / .35; ctx.globalAlpha = 1 - k; ctx.fillStyle = `rgba(${tint},.45)`; ctx.beginPath(); ctx.arc(0, 0, h.r * (1 + k * .3), 0, TAU); ctx.fill();
       ctx.globalAlpha = 1; ctx.restore(); continue;
     }
-    const f = clamp(h.t / h.wind, 0, 1);
+    const f = clamp((h.t - h.show) / (h.wind - h.show), 0, 1);
     ctx.fillStyle = `rgba(${tint},.12)`; ctx.beginPath(); ctx.arc(0, 0, h.r, 0, TAU); ctx.fill();
     ctx.fillStyle = `rgba(255,59,74,${.15 + f * .3})`; ctx.beginPath(); ctx.arc(0, 0, h.r * f, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(255,59,74,.85)'; ctx.lineWidth = .08; ctx.setLineDash([.3, .18]); ctx.rotate(G.t * (h.kind === 'curse' ? 1.5 : .4));
@@ -447,7 +457,7 @@ function drawPlayerXray() {
 }
 
 function enemyWeaponAng(e, sf, side) {
-  if (e.st === 'wind') { const A = e.atk; if (A.k === 'circle' || A.k === 'leap' || A.k === 'ring') return -Math.PI / 2 + Math.sin(G.t * 40) * .08; return sf - side * 2.2 * Math.min(1, e.t / (A.wind * .6)); }
+  if (e.st === 'wind') { const A = e.atk; if (A.k === 'circle' || A.k === 'leap' || A.k === 'ring' || A.k === 'fissure' || A.k === 'cross') return -Math.PI / 2 + Math.sin(G.t * 40) * .08; return sf - side * 2.2 * Math.min(1, e.t / (A.wind * .6)); }
   if (e.st === 'recover') return sf + side * 1.1;
   if (e.st === 'broken') return Math.PI / 2 + side * .6;
   return sf + side * .9;
@@ -913,14 +923,15 @@ function collectLights() {
     else if (t === 'oath') addLight(e.x, e.y, 3, '255,110,40', e.p2 ? .7 : .45, e.p2 ? .12 : 0, .8);
     if (e.st === 'wind') {
       const A = e.atk, f = clamp(e.t / A.wind, 0, 1);
-      if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon') { addLight(e.x, e.y, 2.6, '190,110,255', .4 + .5 * f, .15 * f, .5); continue; }
+      if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage') { addLight(e.x, e.y, 2.6, '190,110,255', .4 + .5 * f, .15 * f, .5); continue; }
       const col = A.par ? '255,210,63' : '255,59,74';
       if (A.k === 'leap') { addLight(e.tx, e.ty, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
-      const off = A.k === 'line' ? A.r * .5 : A.k === 'cone' ? A.r * .45 : A.k === 'volley' ? 3 : 0;
-      addLight(e.x + Math.cos(e.face) * off, e.y + Math.sin(e.face) * off, (A.k === 'line' ? A.r * .6 : A.k === 'volley' ? 3.5 : A.k === 'ring' ? 3.5 : A.r) + 1.4, col, .3 + .5 * f, .08 * f, 0);
+      if (A.k === 'cross') { addLight(e.x, e.y, A.r * .7 + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
+      const off = A.k === 'line' || A.k === 'fissure' ? A.r * .5 : A.k === 'cone' ? A.r * .45 : A.k === 'volley' ? 3 : 0;
+      addLight(e.x + Math.cos(e.face) * off, e.y + Math.sin(e.face) * off, (A.k === 'line' || A.k === 'fissure' ? A.r * .6 : A.k === 'volley' ? 3.5 : A.k === 'ring' ? 3.5 : A.r) + 1.4, col, .3 + .5 * f, .08 * f, 0);
     } else if (e.st === 'broken') addLight(e.x, e.y, 2, '255,210,63', .35 + Math.sin(G.t * 14) * .1);
   }
-  for (const h of G.hz) if (!h.done) { const f = clamp(h.t / h.wind, 0, 1); addLight(h.x, h.y, h.r + 1, h.kind === 'lava' ? '255,110,40' : '255,59,74', .25 + .45 * f, .06 * f, 0); }
+  for (const h of G.hz) if (!h.done && h.t >= h.show) { const f = clamp(h.t / h.wind, 0, 1); addLight(h.x, h.y, h.r + 1, h.kind === 'lava' ? '255,110,40' : '255,59,74', .25 + .45 * f, .06 * f, 0); }
   for (const b of G.proj) addLight(b.x, b.y, b.friendly ? 2 : b.kind === 'fire' ? 1.8 : 1.4, b.friendly ? '255,210,63' : b.kind === 'fire' ? (b.par ? '255,150,60' : '255,60,110') : '255,226,170', b.kind === 'fire' ? .7 : .55, b.friendly || b.kind === 'fire' ? .25 : 0);
   for (const f of G.fx) {
     const k = f.t / f.dur;

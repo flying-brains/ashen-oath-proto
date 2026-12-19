@@ -47,34 +47,40 @@ const ETYPES = {
   warlord: { name: '광전사 대장 고르반', draw: 'brute', boss: 1, elite: 1, scale: 1.9, hp: 1700, brk: 360, spd: 2.5, r: .85, role: 'b',
     atk: [{ k: 'circle', r: 3, wind: 1.1, dmg: 36, par: 0, cd: 2.0, w: 1, rmax: 2.6 },
           { k: 'cone', r: 2.5, arc: 120, wind: .6, dmg: 22, par: 1, cd: 1.6, combo: 3, w: 2, rmax: 2.4 },
-          { k: 'leap', r: 2.6, wind: 1.15, dmg: 32, par: 0, cd: 2.4, w: 1.4, rmin: 4.5 }],
+          { k: 'leap', r: 2.6, wind: 1.15, dmg: 32, par: 0, cd: 2.4, w: 1.4, rmin: 4.5 },
+          { k: 'fissure', n: 6, fan: 1, r: 7.5, wind: .95, dmg: 30, par: 0, cd: 2.6, w: 1.1, rmin: 2.8 }],
     p2: { at: .5, msg: '광분', spd: 1.2, rec: .35, atk: [
           { k: 'circle', r: 3.4, wind: 1.0, dmg: 38, par: 0, cd: 1.8, w: 1, rmax: 2.8 },
           { k: 'cone', r: 2.6, arc: 130, wind: .5, dmg: 22, par: 1, cd: 1.4, combo: 4, w: 2, rmax: 2.4, fin: { k: 'circle', r: 3, wind: .85, dmg: 34, par: 0 } },
           { k: 'leap', r: 3, wind: 1.0, dmg: 34, par: 0, cd: 2, w: 1.6, rmin: 4 },
+          { k: 'fissure', n: 7, fan: 3, r: 8.6, wind: .85, dmg: 32, par: 0, cd: 2.4, w: 1.2, rmin: 2.5 },
           { k: 'summon', sum: ['skel', 'skel'], wind: 1.0, cd: 3, w: .6, max: 3 }] } },
   witch: { name: '재의 마녀 이셀', boss: 1, elite: 1, scale: 1.5, hp: 2300, brk: 400, spd: 2.2, r: .6, role: 'b', ranged: 1,
     atk: [{ k: 'volley', n: 3, spread: 30, speed: 9, wind: .85, dmg: 17, par: 1, cd: 1.8, w: 2 },
           { k: 'mark', r: 1.6, n: 5, wind: 1.0, delay: 1.1, dmg: 24, par: 0, cd: 2.6, w: 1.4 },
           { k: 'blink', wind: .45, cd: .4, near: 3.2 },
+          { k: 'cage', n: 10, r: 2.3, gap: 2, wind: .9, delay: 1.05, dmg: 26, par: 0, cd: 3, w: 1 },
           { k: 'summon', sum: ['ghoul', 'ghoul'], wind: 1.1, cd: 3, w: .7, max: 4 }],
     p2: { at: .5, msg: '불꽃의 장막', spd: 1.15, rec: .35, atk: [
           { k: 'volley', n: 5, spread: 60, speed: 10, wind: .75, dmg: 17, par: 1, cd: 1.5, w: 2 },
           { k: 'ring', n: 14, speed: 6.5, wind: 1.1, dmg: 20, par: 0, cd: 2.4, w: 1.2 },
           { k: 'mark', r: 1.7, n: 7, wind: .9, delay: 1.0, dmg: 24, par: 0, cd: 2.4, w: 1.2 },
           { k: 'blink', wind: .4, cd: .3, near: 3.2 },
+          { k: 'cage', n: 12, r: 2.6, gap: 2, wind: .8, delay: .95, dmg: 28, par: 0, cd: 2.6, w: 1.1, after: 1 },
           { k: 'summon', sum: ['ghoul', 'hound'], wind: 1.0, cd: 3, w: .6, max: 4 }] } },
   oath: { name: '맹세를 깬 자', boss: 1, elite: 1, scale: 1.75, hp: 3400, brk: 460, spd: 3.0, r: .8, role: 'b',
     atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .5, dmg: 19, par: 1, cd: 1.3, combo: 3, w: 2.4, rmax: 2.4 },
           { k: 'line', r: 6, wind: .85, dmg: 32, par: 0, cd: 1.8, w: 1.2, rmin: 2.5 },
           { k: 'leap', r: 2.8, wind: 1.05, dmg: 34, par: 0, cd: 2.2, w: 1, rmin: 4.5 },
-          { k: 'volley', n: 5, spread: 50, speed: 10, wind: .7, dmg: 18, par: 1, cd: 1.8, w: .8, rmin: 4 }],
+          { k: 'volley', n: 5, spread: 50, speed: 10, wind: .7, dmg: 18, par: 1, cd: 1.8, w: .8, rmin: 4 },
+          { k: 'cross', waves: 2, r: 6.2, wind: .85, dmg: 28, par: 0, cd: 2.6, w: .9, rmax: 4 }],
     p2: { at: .55, msg: '꺼지지 않는 맹세', spd: 1.15, rec: .3, atk: [
           { k: 'cone', r: 2.6, arc: 120, wind: .45, dmg: 18, par: 1, cd: 1.2, combo: 4, w: 2.4, rmax: 2.4, fin: { k: 'circle', r: 3.2, wind: .8, dmg: 34, par: 0 } },
           { k: 'line', r: 7, wind: .75, dmg: 34, par: 0, cd: 1.6, w: 1.2, rmin: 2.5, combo: 2 },
           { k: 'leap', r: 3, wind: .95, dmg: 36, par: 0, cd: 2, w: 1, rmin: 4, after: 1 },
           { k: 'ring', n: 16, speed: 7, wind: .9, dmg: 20, par: 1, cd: 2, w: .8 },
-          { k: 'volley', n: 6, spread: 66, speed: 11, wind: .65, dmg: 17, par: 1, cd: 1.6, w: .8, rmin: 4 }] } },
+          { k: 'volley', n: 6, spread: 66, speed: 11, wind: .65, dmg: 17, par: 1, cd: 1.6, w: .8, rmin: 4 },
+          { k: 'cross', waves: 3, r: 7.2, wind: .75, dmg: 30, par: 0, cd: 2.3, w: 1, rmax: 4.5 }] } },
 };
 
 // 3막 구성. 막마다 일반 웨이브 7 + 보스. g: 증원 묶음 (앞 묶음이 거의 정리되면 다음 묶음 등장)
@@ -811,6 +817,34 @@ function strike(e, A) {
       e.x = clamp(x, -ARENA + 1, ARENA - 1); e.y = clamp(y, -ARENA + 1, ARENA - 1); e.face = angTo(e, p);
       burst(e.x, e.y, 20, '#c77dff', 3, 4); sfx('blink', e); return;
     }
+    case 'fissure': {   // 고르반: 도끼로 땅을 찍어 앞으로 갈라져 나가는 균열 (fan: 부채꼴 갈래 수)
+      shake(6); burst(e.x, e.y, 24, '#ff7a3a', 5, 6); decal(e.x, e.y, 'crack', 1.6); sfx('slam', e, 1.4);
+      for (let k = 0; k < A.fan; k++) {
+        const a = e.face + (A.fan > 1 ? (k / (A.fan - 1) - .5) * .9 : 0);
+        for (let i = 0; i < A.n; i++) { const d = 1.3 + i * 1.15; addHazard(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, .95, .22 + i * .1, dmg, 'lava', e); }
+      }
+      return;
+    }
+    case 'cage': {      // 이셀: 플레이어를 둘러싼 저주의 고리, 한쪽만 트여 있고 가운데도 터짐 → 틈으로 빠져나가야 함
+      const cx = p.x, cy = p.y, ga = Math.hypot(cx, cy) > 2 ? Math.atan2(-cy, -cx) + rand(-.7, .7) : rand(0, TAU);   // 틈은 대체로 투기장 가운데 쪽
+      const g0 = Math.round(((ga % TAU) + TAU) % TAU / TAU * A.n - (A.gap - 1) / 2 + A.n) % A.n;
+      for (let i = 0; i < A.n; i++) {
+        if ((i - g0 + A.n) % A.n < A.gap) continue;
+        const a = i / A.n * TAU; addHazard(cx + Math.cos(a) * A.r, cy + Math.sin(a) * A.r, .8, A.delay, dmg, 'curse', e);
+      }
+      addHazard(cx, cy, 1.3, A.delay + .12, dmg, 'curse', e);
+      addFx({ k: 'ring', x: cx, y: cy, r0: A.r + 1.2, r1: A.r, dur: .35, col: '#c77dff' }); sfx('curse', e);
+      if (A.after) fireRing(e, 10, 6, dmg * .7, 1);
+      return;
+    }
+    case 'cross': {     // 맹세를 깬 자: 대검을 박아 십자로 뻗는 불길, 이어서 X자 → 막 터진 줄로 옮겨 서야 함
+      shake(5); burst(e.x, e.y, 26, '#ffb35a', 5, 6); decal(e.x, e.y, 'scorch', 1.4); sfx('slam', e, 1.4);
+      for (let w = 0; w < A.waves; w++) for (let k = 0; k < 4; k++) {
+        const a = e.face + k * Math.PI / 2 + (w % 2) * Math.PI / 4;
+        for (let j = 0; j < 6; j++) { const d = 1.1 + j * 1.0 * A.r / 6.2; addHazard(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, .5, .45 + j * .05 + w * .62, dmg, 'lava', e).show = w * .62; }   // 다음 갈래는 앞 갈래가 터질 때 드러남
+      }
+      return;
+    }
     case 'summon': {
       for (const t of A.sum) spawnEnemy(t, e);
       addFx({ k: 'ring', x: e.x, y: e.y, r0: .5, r1: 3, dur: .4, col: '#c77dff' }); sfx('blink', e); return;
@@ -867,7 +901,8 @@ function updateZones(dt) {
   G.zones = G.zones.filter(z => z.t < z.dur);
 }
 // 바닥 위험 지대: 표식이 차오르면 터짐 (언제나 빨강 = 패링 불가)
-function addHazard(x, y, r, delay, dmg, kind) { if (kind !== 'curse') sfx('hzw_' + kind, { x, y }); G.hz.push({ x: clamp(x, -ARENA + .3, ARENA - .3), y: clamp(y, -ARENA + .3, ARENA - .3), r, t: 0, wind: delay, dmg, kind, done: false }); }
+// src: 보스가 깐 표식이면 그 보스 편(적)은 다치지 않고, 표식마다 예고음을 내지 않음
+function addHazard(x, y, r, delay, dmg, kind, src) { if (kind !== 'curse' && !src) sfx('hzw_' + kind, { x, y }); const h = { x: clamp(x, -ARENA + .3, ARENA - .3), y: clamp(y, -ARENA + .3, ARENA - .3), r, t: 0, wind: delay, dmg, kind, done: false, src, show: 0 }; G.hz.push(h); return h; }
 const HZ_COL = { curse: '#c77dff', lava: '#ff7a3a', shard: '#bfe0ff' };
 function updateHazards(dt) {
   const p = G.p;
@@ -878,7 +913,7 @@ function updateHazards(dt) {
     burst(h.x, h.y, 14, HZ_COL[h.kind], 4, h.kind === 'lava' ? 8 : 5); decal(h.x, h.y, 'scorch', h.r * .7);
     addLightFx(h.x, h.y, h.r + 1.5, h.kind === 'shard' ? '190,220,255' : h.kind === 'curse' ? '200,120,255' : '255,120,40', .9, .35); sfx('hz_' + h.kind, h); shake(2);
     if (dist(h, p) < h.r + .3) resolvePlayerHit(h, h.dmg, 0, null);
-    if (h.kind !== 'curse') for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(h, e) < h.r) dealDamage(e, 18, 8, { env: 1, dot: 1, nocrit: 1 });
+    if (h.kind !== 'curse' && !h.src) for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(h, e) < h.r) dealDamage(e, 18, 8, { env: 1, dot: 1, nocrit: 1 });
   }
   G.hz = G.hz.filter(h => h.t < h.wind + .35);
 }
