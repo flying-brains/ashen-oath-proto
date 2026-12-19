@@ -328,7 +328,7 @@ function swingHit(H, sw, opts = {}) {
     dealDamage(e, H.dmg, H.brk, { kb: H.kb, heavy: H.heavy || opts.heavy, stun: H.stun, mom: opts.mom ?? 3, sw, hs: opts.hs ?? (H.heavy ? .07 : .03) });
     n++;
   }
-  addFx({ k: 'slash', x: p.x, y: p.y, a: p.face, r: H.r, arc: H.arc, dur: .22, col: p.awaken > 0 ? '#ffd23f' : '#ff7a3a', heavy: H.heavy || opts.heavy });
+  addFx({ k: 'slash', x: p.x, y: p.y, a: p.face, r: H.r, arc: H.arc, dur: H.heavy || opts.heavy ? .32 : .24, col: p.awaken > 0 ? '#ffd23f' : '#ff7a3a', heavy: H.heavy || opts.heavy });
   return n;
 }
 
@@ -429,14 +429,14 @@ function updateSkill(dt, mv) {
         if (d < 3.6 * S.R && !e.T.elite) { const a = angTo(e, p), m = Math.min(.7, d - .8); if (m > 0) { e.x += Math.cos(a) * m; e.y += Math.sin(a) * m; } }
         if (dist(p, e) < 2.5 * S.R + e.T.r) dealDamage(e, 14, 10, { kb: 0, mom: 0, sw, hs: .03 });
       }
-      addFx({ k: 'ring', x: p.x, y: p.y, r0: 2.5 * S.R, r1: 1.2, dur: .3, col: '#ff7a3a' }); sfx('swing');
+      addFx({ k: 'slash', x: p.x, y: p.y, a: p.face + S.ti * 2.1, r: 2.5 * S.R, arc: 360, dur: .26, col: '#ff7a3a' }); sfx('swing');
     }
   } else if (S.k === 'ult') {
     if (!S.done && p.t >= .5) {
       S.done = true; const sw = ++G.swId;
       for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(p, e) < 4.3 + e.T.r) dealDamage(e, 90, 100, { kb: 9, heavy: 1, stun: 1, mom: 0, sw, hs: .2 });
       G.zones.push({ x: p.x, y: p.y, r: 3.6, t: 0, dur: 6, tick: 0 });
-      addFx({ k: 'ring', x: p.x, y: p.y, r0: .5, r1: 4.6, dur: .5, col: '#ffd23f' }); burst(p.x, p.y, 50, '#ff7a3a', 8, 9);
+      addFx({ k: 'ring', x: p.x, y: p.y, r0: .5, r1: 4.3, dur: .35, col: '#ffd23f' }); addFx({ k: 'slash', x: p.x, y: p.y, a: p.face, r: 4.3, arc: 360, dur: .45, col: '#ffd23f', heavy: 1 }); burst(p.x, p.y, 50, '#ff7a3a', 8, 9);
       decal(p.x, p.y, 'scorch', 4); decal(p.x, p.y, 'crack', 2.2); addLightFx(p.x, p.y, 8, '255,170,70', 1, .7);
       shake(10); buzz([30, 40, 80]); sfx('ult');
     }
@@ -482,7 +482,7 @@ function counter(src) {
   if (tgt) { p.face = angTo(p, tgt); dealDamage(tgt, pk('stance') ? 64 : 40, 45, { kb: 6, heavy: 1, stun: 1, mom: 0, nocrit: 1 }); }
   const sw = ++G.swId;
   for (const e of G.en) if (e !== tgt && e.st !== 'dead' && e.st !== 'spawn' && dist(p, e) < 2.2) dealDamage(e, 15, 10, { kb: 4, mom: 0, sw });
-  gainMom(15); addText(p.x, p.y, '반격', '#ffd23f', true); addFx({ k: 'ring', x: p.x, y: p.y, r0: .4, r1: 2.4, dur: .3, col: '#ffd23f' });
+  gainMom(15); addText(p.x, p.y, '반격', '#ffd23f', true); addFx({ k: 'slash', x: p.x, y: p.y, a: p.face, r: 2.2, arc: 360, dur: .3, col: '#ffd23f', heavy: 1 });
   hitstop(.12); shake(4); buzz([20, 20, 40]); sfx('parry'); sfx('heavy');
 }
 

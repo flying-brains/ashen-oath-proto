@@ -205,9 +205,12 @@ function drawGround() {
   // 플레이어 공격 궤적
   for (const f of G.fx) {
     if (f.k === 'slash') {
-      const k = f.t / f.dur, h = f.arc >= 360 ? Math.PI : f.arc / 2 * Math.PI / 180, sweep = Math.min(1, k * 2.5);
+      // 바깥 선이 정확히 타격 사거리. 앞 35% 동안 휘두르는 방향으로 펼쳐지고 나머지는 사라짐
+      const k = f.t / f.dur, full = f.arc >= 360, h = full ? Math.PI : f.arc / 2 * Math.PI / 180, sw = Math.min(1, k / .35), fade = 1 - Math.max(0, (k - .35) / .65);
+      const a0 = -h, a1 = -h + 2 * h * sw;
       ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.a);
-      sector(f.r * .5, f.r, -h, -h + 2 * h * sweep); ctx.fillStyle = f.col; ctx.globalAlpha = (1 - k) * (f.heavy ? .6 : .45); ctx.fill();
+      sector(f.r * .6, f.r, a0, a1); ctx.fillStyle = f.col; ctx.globalAlpha = fade * (f.heavy ? .42 : .3); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, f.r, a0, a1); ctx.strokeStyle = '#fff6e0'; ctx.lineWidth = f.heavy ? .11 : .08; ctx.globalAlpha = fade * .9; ctx.stroke();
       ctx.restore(); ctx.globalAlpha = 1;
     } else if (f.k === 'dashline') {
       const k = f.t / f.dur; ctx.strokeStyle = f.col; ctx.globalAlpha = (1 - k) * .7; ctx.lineWidth = .5 * (1 - k * .5); ctx.lineCap = 'round';
@@ -220,10 +223,22 @@ function drawGround() {
   // 차지 링
   const p = G.p;
   if (p.st === 'charge') {
+    // 지금 놓으면 맞는 범위(1단계 부채꼴, 2단계 원). 1단계 전에는 다음 단계 범위를 흐린 점선으로
+    const lv = p.chargeLv, H = HEAVY[Math.max(1, lv)], full = H.arc >= 360, h = full ? Math.PI : H.arc / 2 * Math.PI / 180;
+    const col = lv === 2 ? '255,210,63' : '255,138,74', pulse = .85 + Math.sin(G.t * 14) * .15;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.face);
+    sector(0, H.r, -h, h); if (lv) { ctx.fillStyle = `rgba(${col},${.13 * pulse})`; ctx.fill(); }
+    ctx.lineWidth = lv ? .09 : .06; ctx.strokeStyle = lv ? `rgba(${col},${.85 * pulse})` : 'rgba(235,225,205,.55)';
+    if (!lv) ctx.setLineDash([.3, .25]); ctx.stroke(); ctx.setLineDash([]);
+    if (lv === 1) {   // 2단계(원) 범위를 흐린 점선으로 예고
+      ctx.beginPath(); ctx.arc(0, 0, HEAVY[2].r, 0, TAU); ctx.strokeStyle = 'rgba(255,210,63,.25)'; ctx.lineWidth = .05; ctx.setLineDash([.3, .25]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.restore();
+    // 단계 타이머: 발밑 작은 고리
     const pr = clamp(p.holdT / chargeK(), 0, 1);
-    ctx.lineWidth = .12; ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.arc(p.x, p.y, 1, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = p.chargeLv === 2 ? '#ffd23f' : p.chargeLv === 1 ? '#ff8a4a' : '#d0c4b0';
-    ctx.beginPath(); ctx.arc(p.x, p.y, 1, -Math.PI / 2, -Math.PI / 2 + pr * TAU); ctx.stroke();
+    ctx.lineWidth = .1; ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.arc(p.x, p.y, .7, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = lv === 2 ? '#ffd23f' : lv === 1 ? '#ff8a4a' : '#d0c4b0';
+    ctx.beginPath(); ctx.arc(p.x, p.y, .7, -Math.PI / 2, -Math.PI / 2 + pr * TAU); ctx.stroke();
   }
   if (p.st === 'skill' && p.skill.k === 'stance') {
     ctx.strokeStyle = `rgba(255,210,63,${.5 + Math.sin(G.t * 30) * .3})`; ctx.lineWidth = .1; ctx.beginPath(); ctx.arc(p.x, p.y, 1.1, 0, TAU); ctx.stroke();
@@ -347,22 +362,12 @@ function drawPlayer(p, at) {
   }
   ctx.restore();
   if (p.st === 'parry') { ctx.globalCompositeOperation = 'lighter'; circ(sx + (c[7] + c[9]) / 2 * sc, sy + (c[8] + c[10]) / 2 * sc, 14 * k, 'rgba(255,240,170,.35)'); ctx.globalCompositeOperation = 'source-over'; }
-  if (!at) recordTrailSprite(p, sx, sy, sc, A, f, dfl);
-}
-function recordTrailSprite(p, sx, sy, sc, A, f, dfl) {
-  if (trail.length && G.t < trail[trail.length - 1].t) trail.length = 0;
-  if (!swinging(p)) return;
-  const [bx, by, ang, len] = psSword(A, f, dfl), c = Math.cos(ang), s = Math.sin(ang);
-  const pt = d => [(sx + (bx + c * len * d) * sc - view.ox) / view.S, (sy + (by + s * len * d) * sc - view.oy) / view.S];
-  const hot = p.awaken > 0 || p.crit || p.st === 'heavy' || p.st === 'exec' || (p.st === 'skill' && p.skill.k === 'ult');
-  trail.push({ b: pt(.4), e: pt(1), t: G.t, col: p.awaken > 0 || p.crit ? '255,214,90' : hot ? '255,140,60' : '255,226,190' });
 }
 // 스프라이트를 불러오기 전에 쓰는 코드 그림 플레이어
 function drawPlayerShape(p, at) {
   const [sx, sy] = at || iso(p.x, p.y), k = view.S / 48, sf = dirToScreen(p.face), fx = Math.cos(sf) >= 0 ? 1 : -1, back = Math.sin(sf) < -.25;
   ctx.save(); ctx.translate(sx, sy); ctx.scale(k, k);
   if (p.flash > 0) { const f = Math.min(1, p.flash / .12); ctx.scale(1 + .14 * f, 1 - .12 * f); }
-  if (!at) recordTrail(p, sx, sy, k, sf, fx);
   if (p.st === 'dead') { ctx.globalAlpha = Math.max(.25, 1 - p.t); ctx.rotate(fx * Math.min(1.4, p.t * 3)); }
   if (p.st === 'dodge' && p.t < .3) { ctx.globalAlpha = .75; ctx.scale(1, .78); }
   if (p.awaken > 0) { ctx.globalCompositeOperation = 'lighter'; circ(0, -24, 26 + Math.sin(G.t * 12) * 2, 'rgba(255,110,40,.18)'); ctx.globalCompositeOperation = 'source-over'; }
@@ -392,45 +397,6 @@ function drawPlayerShape(p, at) {
   if (!back) sword();
   if (p.st === 'parry') { ctx.globalCompositeOperation = 'lighter'; circ(fx * 10, -26, 14, 'rgba(255,240,170,.35)'); ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore();
-}
-
-// 칼끝 궤적: 화면 좌표를 월드 기준(카메라 원점, 타일 단위)으로 저장해 카메라가 움직여도 제자리에 남음
-const trail = [];
-function swinging(p) {
-  if (p.st === 'atk' || p.st === 'heavy') return true;
-  if (p.st === 'exec') return p.t > .3 && p.t < .55;
-  if (p.st === 'skill') { const k = p.skill.k; return k === 'whirl' || k === 'counter' || (k === 'ult' && p.t > .4 && p.t < .7); }
-  return false;
-}
-function recordTrail(p, sx, sy, k, sf, fx) {
-  if (trail.length && G.t < trail[trail.length - 1].t) trail.length = 0;
-  if (!swinging(p)) return;
-  const ang = playerSword(p, sf), thrust = p.st === 'atk' && p.hit.arc < 90 && p.t > p.hit.st * .6 ? 8 : 0;
-  const hx = fx * 6, hy = -25, c = Math.cos(ang), s = Math.sin(ang);
-  const pt = d => [(sx + k * (hx + c * (thrust + d)) - view.ox) / view.S, (sy + k * (hy + s * (thrust + d)) - view.oy) / view.S];
-  const hot = p.awaken > 0 || p.crit || p.st === 'heavy' || p.st === 'exec' || (p.st === 'skill' && p.skill.k === 'ult');
-  trail.push({ b: pt(22), e: pt(48), t: G.t, col: p.awaken > 0 || p.crit ? '255,214,90' : hot ? '255,140,60' : '255,226,190' });
-}
-function drawTrail() {
-  while (trail.length && G.t - trail[0].t > .12) trail.shift();
-  if (trail.length < 2) return;
-  const S = view.S, X = v => v[0] * S + view.ox, Y = v => v[1] * S + view.oy;
-  ctx.globalCompositeOperation = 'lighter';
-  // 조각마다 따로 칠하면 명령이 수십 개 → 색·투명도(6단계)가 같은 조각을 한 경로로 묶음
-  const groups = new Map();
-  for (let i = 1; i < trail.length; i++) {
-    const a = trail[i - 1], b = trail[i]; if (b.t - a.t > .06) continue;
-    const q = Math.ceil(Math.max(0, 1 - (G.t - a.t) / .12) * 6); if (!q) continue;
-    const key = b.col + '|' + q; let g = groups.get(key); if (!g) groups.set(key, g = { col: b.col, al: q / 6, segs: [] }); g.segs.push(a, b);
-  }
-  for (const g of groups.values()) {
-    const sg = g.segs; ctx.beginPath();
-    for (let i = 0; i < sg.length; i += 2) { const a = sg[i], b = sg[i + 1]; ctx.moveTo(X(a.b), Y(a.b)); ctx.lineTo(X(a.e), Y(a.e)); ctx.lineTo(X(b.e), Y(b.e)); ctx.lineTo(X(b.b), Y(b.b)); ctx.closePath(); }
-    ctx.fillStyle = `rgba(${g.col},${g.al * .55})`; ctx.fill();
-    ctx.beginPath(); for (let i = 0; i < sg.length; i += 2) { ctx.moveTo(X(sg[i].e), Y(sg[i].e)); ctx.lineTo(X(sg[i + 1].e), Y(sg[i + 1].e)); }
-    ctx.strokeStyle = `rgba(255,250,235,${g.al * .8})`; ctx.lineWidth = 1.6; ctx.stroke();
-  }
-  ctx.globalCompositeOperation = 'source-over';
 }
 
 // 회피·돌격 잔상: 플레이어를 작은 캔버스에 그린 뒤 단색 실루엣으로 바꿔 더함.
@@ -1002,7 +968,7 @@ function render(rdt) {
   drawProjectiles(); drawParticles(false);
   if (settings.fx) { lightPass(); sampleGhost(G.p); drawGhosts(); }
   drawPlayerXray();
-  drawTrail(); drawParticles(true);
+  drawParticles(true);
   for (const e of G.en) drawEnemyUI(e);
   drawTexts(); drawEdgeMarks(); drawOverlay(rdt);
 }
