@@ -161,7 +161,13 @@ function clearRun() { try { localStorage.removeItem(RUN_KEY); localStorage.remov
 function gainAsh(v) { G.run.ash += v; }
 function nodeEncounter(node) {
   const R = G.run;
-  if (node.k === 'boss') { const A = ACTS[R.act], pool = [A.waves[A.waves.length - 1]].concat(A.alt || []), W = pool[(R.seed >>> (R.act * 3)) % pool.length]; return Object.assign({ hpK: 1 }, W, { g: W.g.map(x => x.slice()) }); }
+  if (node.k === 'boss') {
+    const last = ACTS.length - 1, A = ACTS[R.act];
+    if (R.act === last) { const W = A.waves[A.waves.length - 1]; return Object.assign({ hpK: 1 }, W, { g: W.g.map(x => x.slice()) }); }   // 최종장 보스는 고정
+    // 중간 보스: 시드로 섞은 순서에서 막마다 하나씩 → 같은 판에서 같은 보스가 두 번 나오지 않음
+    const r = mkRng(R.seed * 97 + 13), order = MID_BOSSES.map((W, i) => [W, r()]).sort((a, b) => a[1] - b[1]).map(x => x[0]), W = order[R.act % order.length];
+    return Object.assign({ hpK: 1 }, W, { g: W.g.map(x => x.slice()), bk: W.home === R.act ? null : bossScale(W.home, R.act) });
+  }
   return genEncounter(R.seed, R.act, node.c, node.k === 'elite', node.i + (node.salt || 0));
 }
 

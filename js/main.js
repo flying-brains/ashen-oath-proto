@@ -214,8 +214,10 @@ function devFight() {
   const T = ETYPES[DEV.t], n = T.boss ? 1 : DEV.n;
   audioInit(); newGame(); beginAct(DEV.act); G.run = null; G.dev = Object.assign({}, DEV);
   for (const [id, lv] of Object.entries(DEV.perks)) for (let i = 0; i < lv; i++) applyPerk(id); cam.x = cam.y = 0; paused = false; hideOv(); G.mode = 'play';
-  if (T.twin) { const k = T.twin === 'sera' ? 'kail' : 'sera'; startWave({ g: [['kail', 'sera']], boss: k, title: '맹세의 두 증인 카일 & 세라', sub: `테스트${DEV.god ? ' · 무적' : ''}` }); return; }   // 쌍둥이는 언제나 둘 다
-  startWave({ g: [Array(n).fill(DEV.t)], boss: T.boss ? DEV.t : undefined, elite: !!T.elite, sub: `테스트 · ${T.name}${n > 1 ? ' ×' + n : ''}${DEV.god ? ' · 무적' : ''}` });
+  const MB = T.boss && MID_BOSSES.find(W => W.g[0].includes(DEV.t)), bk = MB && MB.home !== DEV.act ? bossScale(MB.home, DEV.act) : null;   // 고른 막에 맞춘 보스 배율
+  const bkTxt = bk ? ` · ${ACTS[DEV.act].sub} 배율` : '';
+  if (T.twin) { const k = T.twin === 'sera' ? 'kail' : 'sera'; startWave({ g: [['kail', 'sera']], boss: k, bk, title: '맹세의 두 증인 카일 & 세라', sub: `테스트${bkTxt}${DEV.god ? ' · 무적' : ''}` }); return; }   // 쌍둥이는 언제나 둘 다
+  startWave({ g: [Array(n).fill(DEV.t)], boss: T.boss ? DEV.t : undefined, bk, elite: !!T.elite, sub: `테스트 · ${T.name}${n > 1 ? ' ×' + n : ''}${bkTxt}${DEV.god ? ' · 무적' : ''}` });
 }
 function devExit() {
   G.dev = null; G.run = null; hideOv(); newGame(); G.mode = 'title'; refreshTitle(); $('ov-title').classList.remove('hide');

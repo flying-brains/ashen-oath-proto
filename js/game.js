@@ -170,6 +170,13 @@ const ACTS = [
       { g: [['oath']], boss: 'oath', sub: '모든 것을 걸고' },
     ] },
 ];
+// 중간 보스: 최종장(마지막 막)을 뺀 모든 막의 보스. 판마다 막별로 무작위 (같은 판에서 겹치지 않음)
+// home: 원래 설계된 막. 다른 막에 나오면 그 막의 적 배율 비율만큼 체력·피해·공격 간격·붕괴 게이지를 맞춤
+const MID_BOSSES = ACTS.slice(0, -1).flatMap((A, i) => [A.waves[A.waves.length - 1], ...(A.alt || [])].map(W => Object.assign({ home: i }, W)));
+function bossScale(home, act) {
+  const H = ACTS[home], A = ACTS[act], hp = A.hp / H.hp;
+  return { hp, dmg: A.dmg / H.dmg, cd: A.cd / H.cd, brk: 1 + (hp - 1) * .6 };
+}
 const VICTORY_TEXT = '맹세를 깬 자가 무너지고, 첨탑의 불꽃이 다시 타오른다. 재가 된 기사들의 맹세도 이제 쉴 곳을 얻었다.';
 
 // 각인: 전투를 이기면 셋 중 하나를 고름. tag: 계열(run.js의 TAGS) — 한 계열 3개를 모으면 맹세 각인
@@ -776,10 +783,11 @@ function spawnEnemy(type, near) {
   do { const a = rand(0, TAU), d = rand(d0, d1); x = c.x + Math.cos(a) * d; y = c.y + Math.sin(a) * d; tries++; }
   while ((Math.abs(x) > ARENA - .5 || Math.abs(y) > ARENA - .5) && tries < 30);
   x = clamp(x, -ARENA + .5, ARENA - .5); y = clamp(y, -ARENA + .5, ARENA - .5);
-  const hp = Math.round(T.hp * (T.boss ? 1 : A.hp * ((G.W && G.W.hpK) || 1)));
-  G.en.push({ id: ++eid, type, T, x, y, hp, maxHp: hp, brk: T.brk, maxBrk: T.brk, st: 'spawn', t: 0, cd: rand(.6, 1.6),
+  const bk = T.boss && G.W && G.W.bk;   // 중간 보스가 원래 막이 아닌 곳에 나오면 그 막에 맞춘 배율
+  const hp = Math.round(T.hp * (T.boss ? (bk ? bk.hp : 1) : A.hp * ((G.W && G.W.hpK) || 1))), brk = Math.round(T.brk * (bk ? bk.brk : 1));
+  G.en.push({ id: ++eid, type, T, x, y, hp, maxHp: hp, brk, maxBrk: brk, st: 'spawn', t: 0, cd: rand(.6, 1.6),
     face: angTo({ x, y }, p), atk: null, tok: null, kx: 0, ky: 0, flash: 0, orbit: Math.random() < .5 ? 1 : -1, lastHit: -9, walk: rand(0, 9), held: 0,
-    dmgMul: T.boss ? 1 : A.dmg, cdMul: T.boss ? 1 : A.cd, atks: T.atk, bdur: 4, z: 0, minion: !!near });
+    dmgMul: T.boss ? (bk ? bk.dmg : 1) : A.dmg, cdMul: T.boss ? (bk ? bk.cd : 1) : A.cd, atks: T.atk, bdur: 4, z: 0, minion: !!near });
   burst(x, y, 16, '#ff7a3a', 2, 5); if (!T.boss) sfx('spawn', { x, y });
   if (T.boss) { G.en[G.en.length - 1].cd = 1.6; addLightFx(x, y, 6, '255,120,60', 1, 1); shake(5); }
 }
