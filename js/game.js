@@ -55,6 +55,17 @@ const ETYPES = {
           { k: 'leap', r: 3, wind: 1.0, dmg: 34, par: 0, cd: 2, w: 1.6, rmin: 4 },
           { k: 'fissure', n: 7, fan: 3, r: 8.6, wind: .85, dmg: 32, par: 0, cd: 2.4, w: 1.2, rmin: 2.5 },
           { k: 'summon', sum: ['skel', 'skel'], wind: 1.0, cd: 3, w: .6, max: 3 }] } },
+  // 잿빛 종지기: 종을 울려 퍼지는 파동 고리(굴러서 통과), 친 자리가 한 번 더 터지는 메아리, 종을 덮어씌워 가둠
+  orden: { name: '잿빛 종지기 오르덴', boss: 1, elite: 1, scale: 1.85, hp: 1900, brk: 380, spd: 2.3, r: .85, role: 'b',
+    atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .6, dmg: 17, par: 1, cd: 1.7, combo: 3, w: 2, rmax: 2.4, fin: { k: 'circle', r: 2.7, wind: .8, dmg: 28, par: 0, echo: 1.4 } },
+          { k: 'toll', n: 2, speed: 6, gap: 0, wind: 1.05, dmg: 22, par: 0, cd: 2.4, w: 1.4 },
+          { k: 'cone', r: 3.2, arc: 70, wind: .8, dmg: 24, par: 1, lunge: .8, echo: 1.3, cd: 2, w: 1.1, rmax: 3.4 },
+          { k: 'leap', r: 2.3, wind: 1.2, dmg: 20, par: 0, cd: 2.6, w: 1.3, rmin: 4.5, trap: 1.1 }],
+    p2: { at: .5, msg: '깨진 종', spd: 1.15, rec: .35, atk: [
+          { k: 'cone', r: 2.6, arc: 120, wind: .55, dmg: 18, par: 1, cd: 1.5, combo: 3, w: 2, rmax: 2.4, echo: 1.2, fin: { k: 'circle', r: 3, wind: .75, dmg: 30, par: 0, echo: 1.2 } },
+          { k: 'toll', n: 4, speed: 7, gap: 70, wind: .95, dmg: 24, par: 0, cd: 2.2, w: 1.6, echoAt: 3 },
+          { k: 'cone', r: 3.4, arc: 70, wind: .7, dmg: 26, par: 1, lunge: .9, echo: 1.1, cd: 1.8, w: 1.1, rmax: 3.6 },
+          { k: 'leap', r: 2.6, wind: 1.05, dmg: 22, par: 0, cd: 2.2, w: 1.4, rmin: 4, trap: 1.3, after: 1 }] } },
   witch: { name: '재의 마녀 이셀', boss: 1, elite: 1, scale: 1.5, hp: 2300, brk: 400, spd: 2.2, r: .6, role: 'b', ranged: 1,
     atk: [{ k: 'volley', n: 3, spread: 30, speed: 9, wind: .85, dmg: 17, par: 1, cd: 1.8, w: 2 },
           { k: 'mark', r: 1.6, n: 5, wind: 1.0, delay: 1.1, dmg: 24, par: 0, cd: 2.6, w: 1.4 },
@@ -97,7 +108,8 @@ const ACTS = [
       { g: [['brute'], ['skel', 'skel', 'archer'], ['skel', 'skel']], sub: '광전사: 빨간 장판은 회피' },
       { g: [['shield', 'shield', 'archer', 'archer'], ['hound', 'hound', 'hound', 'skel'], ['brute', 'skel']], sub: '투기장의 마지막 시험' },
       { g: [['warlord'], ['skel', 'skel'], ['skel', 'archer'], ['skel', 'skel'], ['hound', 'hound']], boss: 'warlord', sub: '멀어지면 도약해 내려찍습니다' },
-    ] },
+    ],
+    alt: [{ g: [['orden'], ['skel', 'skel'], ['skel', 'archer'], ['hound', 'hound']], boss: 'orden', sub: '종소리 고리는 굴러서 통과하세요' }] },
   { sub: '2막', name: '불타는 지하묘지', theme: 1, hp: 1.45, dmg: 1.2, cd: .92, env: 'lava',
     story: '투기장 아래, 불타는 지하묘지. 재의 마녀가 죽은 자들을 불씨로 일으켜 세우고 있다. 갈라진 바닥에서는 용암이 솟는다.',
     waves: [
@@ -421,6 +433,15 @@ function updatePlayer(dt) {
   if (p.comboWin > 0) p.comboWin -= dt;
   if (G.t - p.lastHitT > 8 && p.mom > 0 && p.mom < 100) p.mom = Math.max(0, p.mom - 6 * dt);
   p.x += p.kx * dt; p.y += p.ky * dt; const dec = Math.pow(.002, dt); p.kx *= dec; p.ky *= dec;
+  if (p.trap) {
+    const Q = p.trap; Q.t -= dt; Q.tick -= dt;
+    if (p.st === 'dead' || Q.t <= 0) { p.trap = null; if (p.st !== 'dead') { p.st = 'idle'; p.iframe = Math.max(p.iframe, .4); burst(p.x, p.y, 16, '#ffd9a0', 4, 4); sfx('echo', p); } }
+    else {
+      p.x = Q.x; p.y = Q.y; p.kx = p.ky = 0; p.st = 'hurt'; p.t = 0; p.holdT = -1;
+      if (Q.tick <= 0) { Q.tick = .35; p.hp = Math.max(1, p.hp - Q.dmg); G.stats.dmgTaken += Q.dmg; addNum(p.x, p.y, Q.dmg, 'hurt'); shake(2); hbuzz(20); }
+      return;
+    }
+  }
   if (p.st === 'dead') return;
 
   // 길게 누르면 차지로 전환
@@ -687,6 +708,7 @@ function emove(e, a, s, dt) { e.x += Math.cos(a) * s * dt; e.y += Math.sin(a) * 
 function startWind(e, A) {
   e.st = 'wind'; e.t = 0; e.atk = A; e.combo = A.combo || 1; e.z = 0;
   if (A.k === 'leap') { e.tx = G.p.x; e.ty = G.p.y; }
+  if (A.k === 'toll') e.gapA = rand(0, TAU);
   sfxTel(e, A);
   if (!onScreen(e.x, e.y, 0)) buzz(12);   // 화면 밖 위협은 짧은 진동으로 알림
 }
@@ -746,7 +768,7 @@ function updateEnemy(e, dt) {
         const f = e.t / A.wind;
         if (f < .5) { e.tx = clamp(p.x, -ARENA + .5, ARENA - .5); e.ty = clamp(p.y, -ARENA + .5, ARENA - .5); turn(e, angTo(e, { x: e.tx, y: e.ty }), 8, dt); }
         if (f >= .55) { const k = Math.min(1, dt * 14); e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; e.z = Math.sin(Math.PI * clamp((f - .55) / .45, 0, 1)); }
-      } else if (e.t < A.wind * track && A.k !== 'ring') turn(e, a, A.proj || A.k === 'volley' ? 5 : 3.5, dt);
+      } else if (e.t < A.wind * track && A.k !== 'ring' && A.k !== 'toll') turn(e, a, A.proj || A.k === 'volley' ? 5 : 3.5, dt);
       if (e.t >= A.wind) {
         e.z = 0; strike(e, A);
         if (e.st !== 'wind') return;                    // 반격·자폭 등으로 상태가 바뀐 경우
@@ -817,6 +839,13 @@ function strike(e, A) {
       e.x = clamp(x, -ARENA + 1, ARENA - 1); e.y = clamp(y, -ARENA + 1, ARENA - 1); e.face = angTo(e, p);
       burst(e.x, e.y, 20, '#c77dff', 3, 4); sfx('blink', e); return;
     }
+    case 'toll': {      // 오르덴: 종을 쳐 고리 여러 개를 차례로 퍼뜨림. 깨진 종(gap)은 고리마다 틈이 생기고 틈이 돌아감
+      shake(5); sfx('bell', e); addLightFx(e.x, e.y, 6, '255,200,120', 1, .5);
+      addFx({ k: 'ring', x: e.x, y: e.y, r0: .4, r1: 2.2, dur: .35, col: '#ffd9a0' });
+      for (let i = 0; i < A.n; i++) G.hz.push({ kind: 'wave', late: i > 0, x: e.x, y: e.y, r: .6, t: -i * .55, spd: A.speed, max: 15, dmg, src: e, gap: A.gap * Math.PI / 180, gapA: e.gapA + i * 1.9, wind: 0 });
+      if (A.echoAt) for (let i = 0; i < A.echoAt; i++) { const a = rand(0, TAU), r = i ? rand(1.5, 3.5) : 0; addHazard(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 1.5, 1.2 + i * .25, dmg, 'echo', e); }
+      return;
+    }
     case 'fissure': {   // 고르반: 도끼로 땅을 찍어 앞으로 갈라져 나가는 균열 (fan: 부채꼴 갈래 수)
       shake(6); burst(e.x, e.y, 24, '#ff7a3a', 5, 6); decal(e.x, e.y, 'crack', 1.6); sfx('slam', e, 1.4);
       for (let k = 0; k < A.fan; k++) {
@@ -867,8 +896,9 @@ function strike(e, A) {
   if (A.boom) { addLightFx(e.x, e.y, 4, '255,120,40', 1, .45); sfx('boom', e); }
   else if (round) sfx('slam', e, A.k === 'leap' || e.T.boss ? 1.4 : 1);
   else sfx('eswing', e);
-  if (inArea(e, A, p)) resolvePlayerHit(e, dmg, A.par, null);
-  if (A.after && e.st !== 'dead') fireRing(e, 10, 6.5, 18 * (e.dmgMul || 1), 1);
+  if (inArea(e, A, p) && resolvePlayerHit(e, dmg, A.par, null) === 'hit' && A.trap) trapPlayer(e, A.trap, dmg);
+  if (A.echo) { const h = addHazard(e.x, e.y, A.r, A.echo, dmg * .85, 'echo', e); h.face = e.face; h.arc = round ? 360 : A.arc; }
+  if (A.after && e.st !== 'dead') { if (A.trap) { G.hz.push({ kind: 'wave', x: e.x, y: e.y, r: .6, t: 0, spd: 6.5, max: 12, dmg: 18 * (e.dmgMul || 1), src: e, gap: 0, gapA: 0, wind: 0 }); sfx('bell', e); } else fireRing(e, 10, 6.5, 18 * (e.dmgMul || 1), 1); }
   if (A.boom && e.st !== 'dead') killEnemy(e, true);
 }
 
@@ -903,19 +933,42 @@ function updateZones(dt) {
 // 바닥 위험 지대: 표식이 차오르면 터짐 (언제나 빨강 = 패링 불가)
 // src: 보스가 깐 표식이면 그 보스 편(적)은 다치지 않고, 표식마다 예고음을 내지 않음
 function addHazard(x, y, r, delay, dmg, kind, src) { if (kind !== 'curse' && !src) sfx('hzw_' + kind, { x, y }); const h = { x: clamp(x, -ARENA + .3, ARENA - .3), y: clamp(y, -ARENA + .3, ARENA - .3), r, t: 0, wind: delay, dmg, kind, done: false, src, show: 0 }; G.hz.push(h); return h; }
-const HZ_COL = { curse: '#c77dff', lava: '#ff7a3a', shard: '#bfe0ff' };
+const HZ_COL = { curse: '#c77dff', lava: '#ff7a3a', shard: '#bfe0ff', echo: '#ffd9a0', wave: '#ffd9a0' };
+function inHz(h, p) {
+  const d = dist(h, p);
+  if (!h.arc || h.arc >= 360) return d < h.r + .3;
+  return d < h.r + .35 && (d < .9 || Math.abs(angDiff(h.face, angTo(h, p))) <= h.arc / 2 * Math.PI / 180 + .15);
+}
+// 퍼지는 고리: 고리 띠에 닿는 순간 한 번 판정 (틈이 있으면 그쪽은 안전)
+function waveTick(h, dt) {
+  h.t += dt; if (h.t < 0) return;
+  if (!h.go) { h.go = true; if (h.late) sfx('echo', h); }
+  h.r += h.spd * dt;
+  const p = G.p, d = dist(h, p);
+  if (h.hit || p.st === 'dead' || Math.abs(d - h.r) > .45) return;
+  if (h.gap && Math.abs(angDiff(h.gapA, angTo(h, p))) < h.gap / 2) return;
+  h.hit = true; resolvePlayerHit(h, h.dmg, 0, null);
+}
+// 종에 갇힘: 잠깐 움직이지 못하고 울림 피해를 받음
+function trapPlayer(e, dur, dmg) {
+  const p = G.p; if (p.st === 'dead') return;
+  p.trap = { t: dur, x: p.x, y: p.y, tick: .35, dmg: Math.round(dmg * .2) };
+  addText(p.x, p.y, '갇힘', '#ffd9a0', true); sfx('bell', p);
+}
 function updateHazards(dt) {
   const p = G.p;
   for (const h of G.hz) {
+    if (h.kind === 'wave') { waveTick(h, dt); continue; }
     h.t += dt;
     if (h.done || h.t < h.wind) continue;
     h.done = true;
-    burst(h.x, h.y, 14, HZ_COL[h.kind], 4, h.kind === 'lava' ? 8 : 5); decal(h.x, h.y, 'scorch', h.r * .7);
-    addLightFx(h.x, h.y, h.r + 1.5, h.kind === 'shard' ? '190,220,255' : h.kind === 'curse' ? '200,120,255' : '255,120,40', .9, .35); sfx('hz_' + h.kind, h); shake(2);
-    if (dist(h, p) < h.r + .3) resolvePlayerHit(h, h.dmg, 0, null);
+    burst(h.x, h.y, 14, HZ_COL[h.kind], 4, h.kind === 'lava' ? 8 : 5); if (h.kind !== 'echo') decal(h.x, h.y, 'scorch', h.r * .7);
+    addLightFx(h.x, h.y, h.r + 1.5, h.kind === 'shard' ? '190,220,255' : h.kind === 'curse' ? '200,120,255' : h.kind === 'echo' ? '255,220,160' : '255,120,40', .9, .35); sfx(h.kind === 'echo' ? 'echo' : 'hz_' + h.kind, h); shake(2);
+    if (h.kind === 'echo') addFx({ k: 'slash', x: h.x, y: h.y, a: h.face || 0, r: h.r, arc: h.arc || 360, dur: .22, col: '#ffd9a0', heavy: 1 });
+    if (inHz(h, p)) resolvePlayerHit(h, h.dmg, 0, null);
     if (h.kind !== 'curse' && !h.src) for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(h, e) < h.r) dealDamage(e, 18, 8, { env: 1, dot: 1, nocrit: 1 });
   }
-  G.hz = G.hz.filter(h => h.t < h.wind + .35);
+  G.hz = G.hz.filter(h => h.kind === 'wave' ? h.r < h.max : h.t < h.wind + .35);
 }
 // 막마다 다른 환경 위험
 function updateEnv(dt) {
@@ -954,7 +1007,7 @@ function startWave(W) {
   const p = G.p;
   G.W = W; G.groups = W.g.map(g => g.slice()); G.pending = G.groups.shift(); G.spawnT = 1.4; G.cleared = false; G.envT = 5; G.reT = 14;
   G.en = []; G.proj = []; G.zones = []; G.hz = []; G.tokens = { m: 0, r: 0 }; G.endT = 0;
-  p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.awaken = 0; p.cd = [0, 0, 0]; p.rewin = 0; p.dodges = maxDodges(); p.crit = false; p.critN = 0; p.echo = null; p.iframe = 0;
+  p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.trap = null; p.awaken = 0; p.cd = [0, 0, 0]; p.rewin = 0; p.dodges = maxDodges(); p.crit = false; p.critN = 0; p.echo = null; p.iframe = 0;
   if (W.boss) showBanner(ETYPES[W.boss].name, W.sub); else showBanner(W.elite ? '정예' : '전투', W.sub || encounterSub(W));
   if (pk('start')) p.mom = Math.max(p.mom, MOM_BAR);
   sfx('wave');

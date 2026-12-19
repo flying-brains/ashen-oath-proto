@@ -185,6 +185,11 @@ function drawGround() {
         ctx.fillStyle = `rgba(${col},.32)`; ctx.fillRect(.5, -w / 2, L * f, w);
         ctx.strokeStyle = `rgba(${col},.7)`; ctx.strokeRect(.5, -w / 2, L, w); ctx.restore();
       }
+    } else if (A.k === 'toll') {   // 종 울림: 점점 빨라지는 고리 + 깨진 종이면 틈 방향을 비워 둠
+      const g = A.gap * Math.PI / 180, ga = (e.gapA || 0) - e.face;
+      ctx.strokeStyle = `rgba(${col},${.45 + f * .45})`; ctx.lineWidth = .14;
+      for (let i = 0; i < 3; i++) { const r = .9 + ((f * (1 + f * 2) + i / 3) % 1) * 3.4; ctx.beginPath(); if (g) ctx.arc(0, 0, r, ga + g / 2, ga - g / 2 + TAU); else ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); }
+      if (g) { ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,240,200,.75)'; ctx.lineWidth = .07; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(Math.cos(ga + s * g / 2) * .9, Math.sin(ga + s * g / 2) * .9); ctx.lineTo(Math.cos(ga + s * g / 2) * 4.5, Math.sin(ga + s * g / 2) * 4.5); ctx.stroke(); } }
     } else if (A.k === 'ring') {
       ctx.strokeStyle = `rgba(${col},${.5 + f * .4})`; ctx.lineWidth = .12;
       for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(0, 0, .8 + ((f + i * .5) % 1) * 2.6, 0, TAU); ctx.stroke(); }
@@ -197,6 +202,15 @@ function drawGround() {
   }
   // 바닥 위험 표식 (항상 빨강 점선 = 피해야 함)
   for (const h of G.hz) {
+    if (h.kind === 'wave') {   // 퍼지는 종소리 고리: 두꺼운 띠, 틈은 비움
+      if (h.t < 0) continue;
+      const a = clamp(1 - (h.r - 9) / 6, 0, 1), g = h.gap;
+      ctx.save(); ctx.translate(h.x, h.y);
+      const arc = () => { ctx.beginPath(); if (g) ctx.arc(0, 0, h.r, h.gapA + g / 2, h.gapA - g / 2 + TAU); else ctx.arc(0, 0, h.r, 0, TAU); };
+      ctx.strokeStyle = `rgba(255,59,74,${.22 * a})`; ctx.lineWidth = .9; arc(); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,217,160,${.85 * a})`; ctx.lineWidth = .14; arc(); ctx.stroke();
+      ctx.restore(); continue;
+    }
     if (h.t < h.show) continue;   // 늦게 드러나는 표식 (십자 불길의 다음 갈래)
     const tint = hex2rgb(HZ_COL[h.kind]);
     ctx.save(); ctx.translate(h.x, h.y);
@@ -205,10 +219,17 @@ function drawGround() {
       ctx.globalAlpha = 1; ctx.restore(); continue;
     }
     const f = clamp((h.t - h.show) / (h.wind - h.show), 0, 1);
+    if (h.arc && h.arc < 360) {   // 부채꼴 메아리: 친 자리 모양 그대로
+      const hh = h.arc / 2 * Math.PI / 180; ctx.rotate(h.face);
+      sector(0, h.r + .2, -hh, hh); ctx.fillStyle = `rgba(${tint},.12)`; ctx.fill(); ctx.setLineDash([.3, .18]); ctx.strokeStyle = 'rgba(255,59,74,.85)'; ctx.lineWidth = .08; ctx.stroke(); ctx.setLineDash([]);
+      sector(0, (h.r + .2) * f, -hh, hh); ctx.fillStyle = `rgba(255,59,74,${.15 + f * .3})`; ctx.fill();
+      ctx.restore(); continue;
+    }
     ctx.fillStyle = `rgba(${tint},.12)`; ctx.beginPath(); ctx.arc(0, 0, h.r, 0, TAU); ctx.fill();
     ctx.fillStyle = `rgba(255,59,74,${.15 + f * .3})`; ctx.beginPath(); ctx.arc(0, 0, h.r * f, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(255,59,74,.85)'; ctx.lineWidth = .08; ctx.setLineDash([.3, .18]); ctx.rotate(G.t * (h.kind === 'curse' ? 1.5 : .4));
     ctx.beginPath(); ctx.arc(0, 0, h.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    if (h.kind === 'echo') { ctx.strokeStyle = `rgba(${tint},.55)`; ctx.lineWidth = .05; for (const k of [.45, .7]) { ctx.beginPath(); ctx.arc(0, 0, h.r * k, 0, TAU); ctx.stroke(); } }
     if (h.kind === 'curse') { ctx.strokeStyle = `rgba(${tint},.6)`; for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; ctx.beginPath(); ctx.moveTo(Math.cos(a) * h.r * .8, Math.sin(a) * h.r * .8); ctx.lineTo(Math.cos(a + 2.1) * h.r * .8, Math.sin(a + 2.1) * h.r * .8); ctx.stroke(); } }
     ctx.restore();
   }
@@ -457,10 +478,25 @@ function drawPlayerXray() {
 }
 
 function enemyWeaponAng(e, sf, side) {
-  if (e.st === 'wind') { const A = e.atk; if (A.k === 'circle' || A.k === 'leap' || A.k === 'ring' || A.k === 'fissure' || A.k === 'cross') return -Math.PI / 2 + Math.sin(G.t * 40) * .08; return sf - side * 2.2 * Math.min(1, e.t / (A.wind * .6)); }
+  if (e.st === 'wind') { const A = e.atk; if (A.k === 'circle' || A.k === 'leap' || A.k === 'ring' || A.k === 'toll' || A.k === 'fissure' || A.k === 'cross') return -Math.PI / 2 + Math.sin(G.t * 40) * .08; return sf - side * 2.2 * Math.min(1, e.t / (A.wind * .6)); }
   if (e.st === 'recover') return sf + side * 1.1;
   if (e.st === 'broken') return Math.PI / 2 + side * .6;
   return sf + side * .9;
+}
+// 오르덴의 종에 갇힘: 플레이어 위로 떨어져 덮인 재빛 종
+function drawTrapBell(p) {
+  const Q = p.trap, [sx, sy] = iso(p.x, p.y), k = view.S / 48, drop = clamp((Q.t0 = Q.t0 || Q.t, Q.t0 - Q.t) / .12, 0, 1);
+  const w = 21 * k, h = 50 * k, y0 = sy + 5 * k - (1 - drop) * 40 * k, sh = Math.sin(G.t * 50) * k * (Q.tick > .25 ? 1.5 : .3);
+  ctx.save(); ctx.translate(sx + sh, y0);
+  ctx.beginPath(); ctx.moveTo(-w, 0); ctx.bezierCurveTo(-w * .78, -h * .35, -w * .62, -h * .55, -w * .58, -h * .82);
+  ctx.bezierCurveTo(-w * .5, -h * 1.02, w * .5, -h * 1.02, w * .58, -h * .82); ctx.bezierCurveTo(w * .62, -h * .55, w * .78, -h * .35, w, 0); ctx.closePath();
+  const gr = ctx.createLinearGradient(-w, 0, w, 0); gr.addColorStop(0, 'rgba(60,46,40,.92)'); gr.addColorStop(.35, 'rgba(120,96,70,.92)'); gr.addColorStop(1, 'rgba(36,28,26,.94)');
+  ctx.fillStyle = gr; ctx.fill(); ctx.lineWidth = 1.5 * k; ctx.strokeStyle = '#1a1214'; ctx.stroke();
+  ctx.fillStyle = 'rgba(40,30,28,.95)'; ctx.beginPath(); ctx.ellipse(0, 0, w, 4 * k, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(160,128,90,.9)'; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.moveTo(-w * .86, -h * .14); ctx.quadraticCurveTo(0, -h * .1, w * .86, -h * .14); ctx.stroke();
+  ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,140,60,${.6 + Math.sin(G.t * 20) * .2})`; ctx.lineWidth = 1.6 * k;
+  ctx.beginPath(); ctx.moveTo(w * .1, -h * .9); ctx.lineTo(-w * .05, -h * .62); ctx.lineTo(w * .18, -h * .45); ctx.lineTo(w * .02, -h * .22); ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over'; ctx.restore();
 }
 // ---------- 적 스프라이트 (tools/blender_enemies.py → tools/bake_enemies.py) ----------
 const ES = typeof ENEMY_SPRITE !== 'undefined' ? ENEMY_SPRITE : null;
@@ -920,18 +956,20 @@ function collectLights() {
     if (t === 'caster') addLight(e.x, e.y, 2, '190,110,255', .45, .06, .9);
     else if (t === 'ghoul' || t === 'hound') addLight(e.x, e.y, 1.4, '255,120,50', .35);
     else if (t === 'witch') addLight(e.x, e.y, 3.5, '255,120,60', .6, .1, .9);
+    else if (t === 'orden') addLight(e.x, e.y, 3, '255,170,90', e.p2 ? .65 : .4, e.p2 ? .1 : 0, .9);   // 금 간 종에서 새는 빛
     else if (t === 'oath') addLight(e.x, e.y, 3, '255,110,40', e.p2 ? .7 : .45, e.p2 ? .12 : 0, .8);
     if (e.st === 'wind') {
       const A = e.atk, f = clamp(e.t / A.wind, 0, 1);
       if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage') { addLight(e.x, e.y, 2.6, '190,110,255', .4 + .5 * f, .15 * f, .5); continue; }
       const col = A.par ? '255,210,63' : '255,59,74';
       if (A.k === 'leap') { addLight(e.tx, e.ty, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
+      if (A.k === 'toll') { addLight(e.x, e.y, 4.5, '255,200,120', .3 + .5 * f, .1 * f, 0); continue; }
       if (A.k === 'cross') { addLight(e.x, e.y, A.r * .7 + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       const off = A.k === 'line' || A.k === 'fissure' ? A.r * .5 : A.k === 'cone' ? A.r * .45 : A.k === 'volley' ? 3 : 0;
       addLight(e.x + Math.cos(e.face) * off, e.y + Math.sin(e.face) * off, (A.k === 'line' || A.k === 'fissure' ? A.r * .6 : A.k === 'volley' ? 3.5 : A.k === 'ring' ? 3.5 : A.r) + 1.4, col, .3 + .5 * f, .08 * f, 0);
     } else if (e.st === 'broken') addLight(e.x, e.y, 2, '255,210,63', .35 + Math.sin(G.t * 14) * .1);
   }
-  for (const h of G.hz) if (!h.done && h.t >= h.show) { const f = clamp(h.t / h.wind, 0, 1); addLight(h.x, h.y, h.r + 1, h.kind === 'lava' ? '255,110,40' : '255,59,74', .25 + .45 * f, .06 * f, 0); }
+  for (const h of G.hz) if (h.kind !== 'wave' && !h.done && h.t >= h.show) { const f = clamp(h.t / h.wind, 0, 1); addLight(h.x, h.y, h.r + 1, h.kind === 'lava' ? '255,110,40' : '255,59,74', .25 + .45 * f, .06 * f, 0); }
   for (const b of G.proj) addLight(b.x, b.y, b.friendly ? 2 : b.kind === 'fire' ? 1.8 : 1.4, b.friendly ? '255,210,63' : b.kind === 'fire' ? (b.par ? '255,150,60' : '255,60,110') : '255,226,170', b.kind === 'fire' ? .7 : .55, b.friendly || b.kind === 'fire' ? .25 : 0);
   for (const f of G.fx) {
     const k = f.t / f.dur;
@@ -977,7 +1015,7 @@ function render(rdt) {
   drawGround();
   screenT(ctx);
   const list = G.en.map(e => [e.x + e.y, () => drawEnemy(e)]);
-  list.push([G.p.x + G.p.y + .01, () => drawPlayer(G.p)]);
+  list.push([G.p.x + G.p.y + .01, () => G.p.trap ? drawTrapBell(G.p) : drawPlayer(G.p)]);   // 종에 갇히면 종만 보임
   for (const [x, y] of BRAZIERS) list.push([x + y, () => drawBrazier(x, y)]);
   for (const [x, y, h, b] of PILLARS) list.push([x + y, () => drawPillar(x, y, h, b)]);
   list.sort((a, b) => a[0] - b[0]); for (const [, f] of list) f();

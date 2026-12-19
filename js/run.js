@@ -161,7 +161,7 @@ function clearRun() { try { localStorage.removeItem(RUN_KEY); localStorage.remov
 function gainAsh(v) { G.run.ash += v; }
 function nodeEncounter(node) {
   const R = G.run;
-  if (node.k === 'boss') { const W = ACTS[R.act].waves[ACTS[R.act].waves.length - 1]; return Object.assign({ hpK: 1 }, W, { g: W.g.map(x => x.slice()) }); }
+  if (node.k === 'boss') { const A = ACTS[R.act], pool = [A.waves[A.waves.length - 1]].concat(A.alt || []), W = pool[(R.seed >>> (R.act * 3)) % pool.length]; return Object.assign({ hpK: 1 }, W, { g: W.g.map(x => x.slice()) }); }
   return genEncounter(R.seed, R.act, node.c, node.k === 'elite', node.i + (node.salt || 0));
 }
 
