@@ -35,7 +35,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #fsB .x{display:none}.fs #fsB .o{display:none}.fs #fsB .x{display:block}
 #toast{position:fixed;left:50%;top:calc(var(--st) + 64px);transform:translateX(-50%);z-index:20;max-width:min(520px,90vw);background:#000d;border:1px solid #ff6a2b88;border-radius:10px;padding:10px 16px;font-size:14px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
 #toast.on{opacity:1}
-#btns{position:fixed;right:0;bottom:0;width:340px;height:260px;z-index:4;transform-origin:100% 100%}
+#btns{position:fixed;right:0;bottom:0;width:340px;height:260px;z-index:4;transform-origin:100% 100%;pointer-events:none}
+#btns .b{pointer-events:auto}
 .b{position:absolute;border-radius:50%;border:2px solid #efe6d655;background:radial-gradient(circle at 50% 35%,#3a3040,#17121b);color:var(--ink);
 font:15px "Black Han Sans",sans-serif;display:grid;place-items:center;padding:0;touch-action:none;overflow:hidden}
 .b span{position:relative;z-index:2;text-shadow:0 1px 3px #000}
@@ -55,6 +56,7 @@ font:15px "Black Han Sans",sans-serif;display:grid;place-items:center;padding:0;
 #b-ult.rdy{border-color:var(--gold);box-shadow:0 0 22px var(--ember);animation:pulse .4s infinite alternate}
 #b-pot{right:calc(var(--sr) + 276px);bottom:calc(var(--sb) + 10px);width:50px;height:50px;font-size:13px}
 @media (max-height:400px){#btns{transform:scale(.84)}}
+@media (max-height:290px){#btns{transform:scale(.72)}}   /* claude.ai 화면 안처럼 높이가 낮을 때 상단 버튼과 겹치지 않게 */
 @media (max-width:560px){#btns{transform:scale(.74)}#pad{width:40%}}
 #aim{position:fixed;z-index:3;pointer-events:none;display:none;height:6px;margin-top:-3px;transform-origin:0 50%;background:linear-gradient(90deg,#ffb35a,transparent);border-radius:3px}
 #banner{position:fixed;left:0;right:0;top:15%;text-align:center;z-index:5;pointer-events:none;font:clamp(26px,6vw,46px)/1.05 "Black Han Sans",sans-serif;color:#f4e6cc;text-shadow:0 0 18px #ff6a2b88,0 3px 0 #000;opacity:0;transition:opacity .3s}
