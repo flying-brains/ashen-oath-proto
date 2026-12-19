@@ -112,7 +112,7 @@ const ETYPES = {
           { k: 'cone', r: 3.1, arc: 50, wind: .45, dmg: 17, par: 1, cd: 1.3, combo: 4, w: 2, rmax: 2.9 },
           { k: 'line', r: 7, wind: .7, dmg: 26, par: 1, cd: 1.9, combo: 2, w: 1.4, rmin: 3, rmax: 7.5 },
           { k: 'spears', n: 10, r: 1.15, delay: .95, wind: .8, dmg: 24, par: 0, cd: 2.4, w: 1.2 }] } },
-  oath: { name: '맹세를 깬 자', boss: 1, elite: 1, scale: 1.75, hp: 3400, brk: 460, spd: 3.0, r: .8, role: 'b',
+  oath: { name: '맹세를 깬 자', boss: 1, elite: 1, scale: 1.75, hp: 3400, brk: 460, spd: 3.0, r: .8, role: 'b', dmgK: 1.3, parN: 2,   // 최종 보스: 피해 ×1.3, 패링 2번에 경직
     atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .5, dmg: 19, par: 1, cd: 1.3, combo: 3, w: 2.4, rmax: 2.4 },
           { k: 'line', r: 6, wind: .85, dmg: 32, par: 0, cd: 1.8, w: 1.2, rmin: 2.5 },
           { k: 'leap', r: 2.8, wind: 1.05, dmg: 34, par: 0, cd: 2.2, w: 1, rmin: 4.5 },
@@ -120,7 +120,8 @@ const ETYPES = {
           { k: 'cross', waves: 2, r: 6.2, wind: .85, dmg: 28, par: 0, cd: 2.6, w: .9, rmax: 4 }],
     p2: { at: .55, msg: '꺼지지 않는 맹세', spd: 1.15, rec: .3, atk: [
           { k: 'cone', r: 2.6, arc: 120, wind: .45, dmg: 18, par: 1, cd: 1.2, combo: 4, w: 2.4, rmax: 2.4, fin: { k: 'circle', r: 3.2, wind: .8, dmg: 34, par: 0 } },
-          { k: 'line', r: 7, wind: .75, dmg: 34, par: 0, cd: 1.6, w: 1.2, rmin: 2.5, combo: 2 },
+          { k: 'line', r: 7, wind: .75, dmg: 34, par: 0, cd: 1.6, w: 1.3, combo: 2 },   // 2단 돌진: 붙어 있어도 씀
+          { k: 'ward', dur: 4.5, wind: .8, cd: .6, w: .5 },   // 불멸의 맹세: 잠시 모든 피해 무효, 그동안 더 빨라짐
           { k: 'leap', r: 3, wind: .95, dmg: 36, par: 0, cd: 2, w: 1, rmin: 4, after: 1 },
           { k: 'ring', n: 16, speed: 7, wind: .9, dmg: 20, par: 1, cd: 2, w: .8 },
           { k: 'volley', n: 6, spread: 66, speed: 11, wind: .65, dmg: 17, par: 1, cd: 1.6, w: .8, rmin: 4 },
@@ -659,7 +660,13 @@ function resolvePlayerHit(src, dmg, par, proj) {
 function parrySuccess(e, proj) {
   const p = G.p;
   if (proj) { proj.vx *= -1.4; proj.vy *= -1.4; proj.friendly = true; proj.life = 1.2; proj.dmg = Math.max(24, proj.dmg * 1.4) * (pk('reflect') ? 2 : 1); if (pk('reflect')) { proj.pierce = true; proj.hit = new Set(); } }
-  else { releaseTok(e); dealDamage(e, 8, 40, { mom: 0, nocrit: 1 }); if (e.st !== 'broken' && e.st !== 'dead') { e.st = 'stagger'; e.stun = 1.1; e.t = 0; e.atk = null; } }
+  else {
+    dealDamage(e, 8, 40, { mom: 0, nocrit: 1 });
+    // parN: 경직까지 필요한 패링 수 (최종 보스 2). 3초 안에 이어서 패링해야 쌓임
+    const need = e.T.parN || 1; e.parC = G.t - (e.parT || -9) < 3 ? (e.parC || 0) + 1 : 1; e.parT = G.t;
+    if (e.parC >= need) { e.parC = 0; releaseTok(e); if (e.st !== 'broken' && e.st !== 'dead') { e.st = 'stagger'; e.stun = 1.1; e.t = 0; e.atk = null; } }
+    else addText(e.x, e.y - .9, `막아냄 ${e.parC}/${need}`, '#ffe7a0');
+  }
   p.crit = true; gainMom(20); G.stats.parry++; p.iframe = .3;
   const rt = e || (proj && proj.src);   // 되받아치기 동작: 공격한 적 쪽으로 칼을 휘두름 (투사체면 쏜 쪽)
   p.st = 'riposte'; p.t = 0; p.holdT = -1; if (rt) p.face = angTo(p, rt);
@@ -697,6 +704,10 @@ function dealDamage(e, dmg, brk, o = {}) {
   const front = Math.abs(angDiff(e.face, angTo(e, p))) < 1.1;
   if ((T.guard || e.guard) && front && e.st !== 'broken' && e.st !== 'stagger' && !o.exec && !o.env) {
     if (o.heavy) brk *= 1.5; else { dmg *= .2; brk *= .5; blocked = true; }
+  }
+  if (e.ward > 0 && !o.exec) {   // 불멸의 맹세: 모든 피해·붕괴 무효
+    if (!o.dot) { addNum(e.x, e.y, 0, 'block'); addFx({ k: 'spark', x: e.x, y: e.y, dur: .14, blk: 1 }); sfx('block', e); hitstop(.02); if ((e.wardTxt || 0) < G.t) { e.wardTxt = G.t + .6; addText(e.x, e.y - .8, '무적', '#ffe7a0'); } }
+    return;
   }
   let crit = false;
   if (!o.env) {
@@ -792,7 +803,7 @@ function spawnEnemy(type, near) {
   const hp = Math.round(T.hp * (T.boss ? (bk ? bk.hp : 1) : A.hp * ((G.W && G.W.hpK) || 1))), brk = Math.round(T.brk * (bk ? bk.brk : 1));
   G.en.push({ id: ++eid, type, T, x, y, hp, maxHp: hp, brk, maxBrk: brk, st: 'spawn', t: 0, cd: rand(.6, 1.6),
     face: angTo({ x, y }, p), atk: null, tok: null, kx: 0, ky: 0, flash: 0, orbit: Math.random() < .5 ? 1 : -1, lastHit: -9, walk: rand(0, 9), held: 0,
-    dmgMul: T.boss ? (bk ? bk.dmg : 1) : A.dmg, cdMul: T.boss ? (bk ? bk.cd : 1) : A.cd, atks: T.atk, bdur: 4, z: 0, minion: !!near });
+    dmgMul: T.boss ? (bk ? bk.dmg : 1) * (T.dmgK || 1) : A.dmg, cdMul: T.boss ? (bk ? bk.cd : 1) : A.cd, atks: T.atk, bdur: 4, z: 0, minion: !!near });
   burst(x, y, 16, '#ff7a3a', 2, 5); if (!T.boss) sfx('spawn', { x, y });
   if (T.boss) { G.en[G.en.length - 1].cd = 1.6; addLightFx(x, y, 6, '255,120,60', 1, 1); shake(5); }
 }
@@ -807,7 +818,7 @@ function startWind(e, A) {
 }
 const minions = boss => G.en.filter(o => o !== boss && o.st !== 'dead').length;
 function pickAtk(e, d) {
-  const L = e.atks.filter(A => A.w && (!A.rmin || d >= A.rmin) && (A.k !== 'summon' || ((e.sumCd || 0) <= 0 && minions(e) < A.max)) && (A.k !== 'shell' || !(e.shell > 0)));
+  const L = e.atks.filter(A => A.w && (!A.rmin || d >= A.rmin) && (A.k !== 'summon' || ((e.sumCd || 0) <= 0 && minions(e) < A.max)) && (A.k !== 'shell' || !(e.shell > 0)) && (A.k !== 'ward' || !(e.ward > 0)));
   if (!L.length) return e.atks.find(A => A.w && !A.rmin) || e.atks[0];
   let r = Math.random() * L.reduce((s, A) => s + A.w, 0);
   for (const A of L) { r -= A.w; if (r <= 0) return A; }
@@ -839,6 +850,7 @@ function updateEnemy(e, dt) {
   if (e.cd > 0) e.cd -= dt;
   if (e.mark > 0) e.mark -= dt;
   if (e.shell > 0) e.shell -= dt;
+  if (e.ward > 0 && (e.ward -= dt) <= 0) { e.spdMul = e.wardSpd || e.spdMul; addText(e.x, e.y, '맹세가 흔들림', '#c8c4be'); }
   if (e.p2 && T.p2.trail && (e.st === 'move' || e.st === 'wind')) {   // 다시 타오름: 지나간 자리에 불 자국
     const L = e.trail || (e.trail = { x: e.x, y: e.y });
     if (Math.hypot(e.x - L.x, e.y - L.y) > 1.2) { addBurn(e.x, e.y, .85, 3.5, e, .6); L.x = e.x; L.y = e.y; }
@@ -1030,6 +1042,11 @@ function strike(e, A) {
         addHazard(x, y, A.r, A.delay + i * .08, dmg, 'lava', e).burn = A.burn;
       }
       return;
+    }
+    case 'ward': {      // 맹세를 깬 자 2페이즈: 불멸의 맹세 — 잠시 무적, 그동안 빨라짐
+      e.ward = A.dur; e.wardSpd = e.spdMul; e.spdMul = e.spdMul * 1.2; e.cd = 0;
+      addText(e.x, e.y, '불멸의 맹세', '#ffe7a0', true); addFx({ k: 'ring', x: e.x, y: e.y, r0: .6, r1: 3.4, dur: .4, col: '#ffe7a0' }); addLightFx(e.x, e.y, 5, '255,220,140', 1, .5);
+      sfx('bell', e); shake(4); return;
     }
     case 'shell': {     // 바르쿠스: 껍질이 식어 굳음 → 한동안 피해 감소 (붕괴는 그대로)
       e.shell = A.dur; addText(e.x, e.y, '식은 껍질', '#d8d2c8', true); burst(e.x, e.y, 26, '#8d877f', 3, 4);

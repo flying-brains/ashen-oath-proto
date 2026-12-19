@@ -126,6 +126,7 @@ function sfxTel(e, A) {
   else if (A.k === 'spears') sfx('cast', e, mul);
   else if (A.k === 'breath') { sfx('telR', e, mul); sfx('inhale', e, mul); }
   else if (A.k === 'shell') sfx('shell', e, mul * .7);
+  else if (A.k === 'ward') sfx('cast', e, mul);
   else sfx(A.par ? 'telY' : 'telR', e, mul);
 }
 const SFX = {

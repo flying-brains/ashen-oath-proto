@@ -169,7 +169,7 @@ function drawGround() {
   for (const e of G.en) {
     if (e.st !== 'wind') continue;
     const A = e.atk, f = clamp(e.t / A.wind, 0, 1), col = A.par ? '255,210,63' : '255,59,74';
-    if (A.k === 'burrow' || A.k === 'shell') continue;   // 파고들기·껍질: 바닥 표시 없음 (몸짓으로 보여 줌)
+    if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward') continue;   // 파고들기·껍질·무적: 바닥 표시 없음 (몸짓으로 보여 줌)
     if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage') {
       ctx.strokeStyle = `rgba(190,110,255,${.4 + f * .5})`; ctx.lineWidth = .08; ctx.setLineDash([.25, .15]);
       ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(G.t * 3); ctx.beginPath(); ctx.arc(0, 0, .7 + f * .6, 0, TAU); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
@@ -602,6 +602,7 @@ function drawEnemy(e) {
   if (T.boss && (e.p2 || e.st === 'roar')) { ctx.globalCompositeOperation = 'lighter'; circ(0, -24 * k * typeScale(T), (30 + Math.sin(G.t * 10) * 3) * k * typeScale(T), t === 'witch' ? 'rgba(190,90,255,.16)' : 'rgba(255,70,30,.16)'); ctx.globalCompositeOperation = 'source-over'; }
   ctx.scale(sc, sc);
   ctx.drawImage(img, c[1], c[2], c[3], c[4], -c[5], -c[6], c[3], c[4]);
+  if (e.ward > 0) flashCell(img, c, Math.min(1, e.ward / .4) * (.35 + Math.sin(G.t * 8) * .1), '#ffe7a0');   // 불멸의 맹세: 금빛으로 번뜩임
   if (e.shell > 0) flashCell(img, c, Math.min(1, e.shell / .4) * (.42 + Math.sin(G.t * 3) * .05), '#9d978f');   // 식은 껍질: 잿빛 돌처럼
   if (e.flash > 0) flashCell(img, c, Math.min(1, e.flash / .12) * .85);
   // 빛나는 부분 (구슬·손불꽃·부푼 몸): 프레임마다 내보낸 표시점에 더하기로
@@ -1031,7 +1032,7 @@ function collectLights() {
       const col = A.par ? '255,210,63' : '255,59,74';
       if (A.k === 'leap') { addLight(e.tx, e.ty, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'toll') { addLight(e.x, e.y, 4.5, '255,200,120', .3 + .5 * f, .1 * f, 0); continue; }
-      if (A.k === 'burrow' || A.k === 'shell') continue;
+      if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward') continue;
       if (A.k === 'chain' || A.k === 'assist') { const L = A.k === 'chain' ? A.r : assistLen(e); addLight(e.x + Math.cos(e.face) * L * .5, e.y + Math.sin(e.face) * L * .5, L * .6 + 1.2, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'tail') { addLight(e.x - Math.cos(e.face) * A.r * .45, e.y - Math.sin(e.face) * A.r * .45, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'breath') { addLight(e.x + Math.cos(e.face) * .8, e.y + Math.sin(e.face) * .8, 2 + f * 1.5, '255,140,50', .4 + .6 * f, .2 * f, .5); }
