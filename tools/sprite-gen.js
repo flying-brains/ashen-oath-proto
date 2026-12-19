@@ -57,7 +57,7 @@ function buildKnight() {
   const torso = mesh(cyl(.15, .12, .22, 8), STEEL, sp, 0, .11, 0); torso.scale.set(.8, 1, 1.1);
   mesh(cyl(.08, .1, .05, 8), RED, sp, 0, .24, 0);                                // 붉은 목도리
   for (const s of [1, -1]) { const pa = mesh(new THREE.SphereGeometry(.085, 8, 6, 0, Math.PI * 2, 0, Math.PI * .62), STEEL, sp, 0, .215, .16 * s); pa.rotation.x = -s * .4; }
-  const nk = K.neck = grp(sp, 0, .26, 0);
+  const nk = K.neck = grp(sp, 0, .26, 0); nk.scale.setScalar(.75);   // 머리 75% (Blender 쪽 HEAD와 같게)
   mesh(new THREE.SphereGeometry(.13, 10, 8), SKIN, nk, .03, .12, 0);               // 얼굴
   mesh(new THREE.SphereGeometry(.19, 10, 8, 0, Math.PI * 2, 0, Math.PI * .62), STEEL, nk, -.01, .14, 0);   // 투구
   mesh(box(.04, .12, .26), STEEL, nk, .17, .2, 0);                                   // 면갑(세로 틈)
@@ -175,9 +175,9 @@ function chop(th, o = {}) {
   return { dy: o.dy ?? -.1, lean: o.lean ?? .2, twist: o.twist ?? .1, hR: [.06 + Math.cos(a) * r, .95 + Math.sin(a) * r, o.z ?? .04], sD: [Math.cos(a), Math.sin(a), o.sz ?? -.12],
     sU: [-Math.sin(a), Math.cos(a), 0], hL: 'grip', fR: [-.16, .06, .15], fL: [.24, .06, -.13], cape: o.cape ?? -.3 };
 }
-// 대기·달리기: 참고 그림처럼 대검을 오른 어깨에 걸쳐 칼끝이 위로
-const CARRY = { hR: [.06, .86, .4], sD: [-.28, .85, .42], sU: [1, 0, 0] };   // 오른쪽에 세워 투구와 겹치지 않게, 날(너비 방향)은 앞을 향함
-const IDLE = u => { const b = Math.sin(u * TAU); return { ...CARRY, dy: -.05 + b * .01, lean: .06, twist: -.12, hR: [.06, .86 + b * .012, .4],
+// 대기·달리기: 대검을 오른 어깨에 얹어 칼날이 뒤쪽 위로 (손은 가슴 앞, 날(너비 방향)은 앞을 향함)
+const CARRY = { hR: [.22, .86, .21], sD: [-.845, .528, .085], sU: [1, 0, 0] };
+const IDLE = u => { const b = Math.sin(u * TAU); return { ...CARRY, dy: -.05 + b * .01, lean: .06, twist: -.12, hR: [.22, .86 + b * .012, .21],
   hL: [.06, .6 + b * .01, -.3], fR: [-.05, .06, .17], fL: [.1, .06, -.17], cape: -.1 + b * .04 }; };
 const ANIMS = {
   idle: { n: 4, loop: 1, f: u => IDLE(u) },
@@ -185,7 +185,7 @@ const ANIMS = {
     const p = u * TAU, s = Math.sin(p), c = Math.cos(p);
     return { ...CARRY, dy: -.06 + .03 * Math.abs(c), lean: .25, twist: -.1 + .12 * s, hd: [0, -.12],
       fR: [.26 * s, .06 + .14 * Math.max(0, c), .12], fL: [-.26 * s, .06 + .14 * Math.max(0, -c), -.12],
-      hR: [.07, .86 + .02 * Math.abs(c), .4], hL: [.06 + .2 * s, .64, -.28], cape: -.6 + .12 * Math.sin(p * 2) };
+      hR: [.23, .86 + .02 * Math.abs(c), .21], hL: [.06 + .2 * s, .64, -.28], cape: -.6 + .12 * Math.sin(p * 2) };
   } },
   // 4타 콤보 1타: 오른쪽에서 왼쪽으로 / 2타: 왼쪽에서 오른쪽으로
   slashA: { n: 6, keys: [slash(128, { hy: .14, sy: .25 }), slash(100, { hy: .08 }), slash(38, { hy: .02 }), slash(-28, { hy: -.03 }), slash(-88, { hy: -.08 }), slash(-108, { hy: -.12, sy: -.2 })] },

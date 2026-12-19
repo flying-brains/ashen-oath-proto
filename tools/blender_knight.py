@@ -8,6 +8,7 @@ from bpy_extras.object_utils import world_to_camera_view
 HERE = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else r'C:\Users\chaos\claude_code_001\ashen-oath-proto\tools'
 BUILD = os.path.join(HERE, 'build')
 OUTLINE = .011          # 외곽선 두께 (월드 단위)
+HEAD = .75             # 머리(투구) 크기 비율
 SHADE_AT = .62          # 이 밝기보다 어두우면 그늘 색 (조명 세기와 함께 맞춤)
 
 def srgb(h):
@@ -131,6 +132,11 @@ def build():
         e.parent = J[par]; e.rotation_mode = 'QUATERNION'; J[name] = e
     set_pose(0, 1)
     build_body()
+    # 머리 크기: 목 관절째 줄이고, 외곽선 두께는 그대로 보이게 되돌림
+    J['neck'].scale = (HEAD,) * 3
+    for ob in J['neck'].children_recursive:
+        for md in ob.modifiers:
+            if md.type == 'SOLIDIFY': md.thickness /= HEAD
     # 카메라: 게임 투영과 같은 고도·방향의 직교 카메라
     R, V = POSES['R'], POSES['view']; el = POSES['el']
     cd = bpy.data.cameras.new('K_cam'); cd.type = 'ORTHO'; cd.sensor_fit = 'VERTICAL'; cd.ortho_scale = V['t'] - V['b']
