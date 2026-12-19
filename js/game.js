@@ -458,6 +458,7 @@ function hurtPlayer(dmg, src) {
   const p = G.p; if (p.st === 'dead') return;
   if (pk('thorn')) for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(e, p) < 2.6) dealDamage(e, 18 * pk('thorn'), 12, { kb: 4, mom: 0, nocrit: 1, thorn: 1 });
   p.hp -= dmg; G.stats.dmgTaken += dmg;
+  if (G.dev && G.dev.god && p.hp <= 0) p.hp = p.maxHp;   // 개발자 테스트: 무적이면 쓰러지는 대신 다시 채움
   if (p.hp <= 0 && p.lastOath) { p.lastOath = false; p.hp = 1; p.iframe = 2; G.slowT = .6; addText(p.x, p.y, '마지막 맹세', '#ffd23f', true); addLightFx(p.x, p.y, 6, '255,210,63', 1, .8); sfx('perfect'); } p.mom = Math.max(0, p.mom - 5); p.flash = .25; G.hurtFlash = .35; p.iframe = Math.max(p.iframe, .45);
   G.stats.combo = 0; addNum(p.x, p.y, dmg, 'hurt'); hbuzz(45); sfx('hurt'); shake(4);
   if (!p.sarmor && p.st !== 'skill') { p.st = 'hurt'; p.t = 0; p.holdT = -1; p.chargeLv = 0; const a = angTo(src, p); p.kx = Math.cos(a) * 6; p.ky = Math.sin(a) * 6; }

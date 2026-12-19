@@ -46,7 +46,7 @@ function hud() {
   setv('momf', 's', (p.mom / 100).toFixed(3), (el, v) => el.style.transform = `scaleX(${v})`);
   setv('mom', 'f', p.mom >= 100, (el, v) => el.classList.toggle('full', v));
   const left = waveLeft(), A = ACTS[G.act], W = G.W || {}, col = G.run && G.run.pos && G.run.pos !== 'B' ? +G.run.pos.split('-')[0] + 1 : 0;
-  setv('wave', 't', `${G.act}|${G.run && G.run.pos}|${W.elite}|${left}`, el => { el.textContent = `${A.sub} · ${W.boss ? '보스' : `${W.elite ? '정예' : '전투'}${col ? ` ${col} / 6` : ''}`}`; const s = document.createElement('small'); s.textContent = left ? `남은 적 ${left}` : '정리 완료'; el.appendChild(s); });
+  setv('wave', 't', `${G.act}|${G.run && G.run.pos}|${W.elite}|${left}|${!!G.dev}`, el => { el.textContent = `${G.dev ? '테스트 · ' : ''}${A.sub} · ${W.boss ? '보스' : `${W.elite ? '정예' : '전투'}${col ? ` ${col} / 6` : ''}`}`; const s = document.createElement('small'); s.textContent = left ? `남은 적 ${left}` : '정리 완료'; el.appendChild(s); });
   const boss = G.en.find(e => e.T.boss && e.st !== 'dead');
   setv('boss', 'on', !!boss, (el, v) => el.classList.toggle('hide', !v));
   if (boss) {
@@ -108,7 +108,7 @@ function frame(ts) {
 }
 
 // ---------- 메뉴·진행 (로그라이트: 막 이야기 → 지도 → 칸 → 보상 → 지도 … → 보스 → 다음 막) ----------
-const OVS = ['ov-title', 'ov-pause', 'ov-end', 'ov-perk', 'ov-story', 'ov-map', 'ov-choice'];
+const OVS = ['ov-title', 'ov-pause', 'ov-end', 'ov-perk', 'ov-story', 'ov-map', 'ov-choice', 'ov-dev'];
 const hideOv = () => { for (const id of OVS) $(id).classList.add('hide'); };
 function fmtTime(s) { s = Math.round(s); return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`; }
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -179,8 +179,36 @@ function nodeDone() {
   R.inNode = null; openMap();
 }
 
+// ---------- 개발자 테스트: 고른 적과 바로 싸움 (판·저장과 무관) ----------
+const DEV = { t: 'brute', n: 1, act: 0, god: false };
+function devOpen() {
+  G.dev = null; G.run = null; paused = false; hideOv(); G.mode = 'dev';
+  G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide');
+  const chips = (id, items, key) => {
+    const box = $(id); box.textContent = '';
+    for (const [v, label, cls] of items) {
+      const b = el('button', 'chip' + (cls ? ' ' + cls : '') + (DEV[key] === v ? ' on' : ''), label);
+      b.addEventListener('click', () => { DEV[key] = v; sfx('ui'); devOpen(); }); box.appendChild(b);
+    }
+  };
+  chips('devE', Object.keys(ETYPES).map(k => [k, ETYPES[k].name, ETYPES[k].boss ? 'boss' : '']), 't');
+  chips('devN', [1, 2, 3, 5].map(n => [n, '×' + n]), 'n');
+  chips('devA', ACTS.map((A, i) => [i, A.sub]), 'act');
+  $('devN').classList.toggle('off', !!ETYPES[DEV.t].boss);
+  $('devG').checked = DEV.god; $('ov-dev').classList.remove('hide');
+}
+function devFight() {
+  const T = ETYPES[DEV.t], n = T.boss ? 1 : DEV.n;
+  audioInit(); newGame(); beginAct(DEV.act); G.run = null; G.dev = Object.assign({}, DEV); cam.x = cam.y = 0; paused = false; hideOv(); G.mode = 'play';
+  startWave({ g: [Array(n).fill(DEV.t)], boss: T.boss ? DEV.t : undefined, elite: !!T.elite, sub: `테스트 · ${T.name}${n > 1 ? ' ×' + n : ''}${DEV.god ? ' · 무적' : ''}` });
+}
+function devExit() {
+  G.dev = null; G.run = null; hideOv(); newGame(); G.mode = 'title'; refreshTitle(); $('ov-title').classList.remove('hide');
+}
+
 // ---------- 전투 보상 ----------
 function waveDone() {
+  if (G.dev) { devOpen(); return; }
   const R = G.run, k = R.reward || 'fight', W = curWave();
   if (k === 'boss') {
     gainAsh(70);
@@ -273,15 +301,17 @@ function openEvent(o) {
 function togglePause() {
   if (G.mode !== 'play' || fsGate) return;
   paused = !paused; $('ov-pause').classList.toggle('hide', !paused); sfx('ui');
-  if (paused) { $('perkL').textContent = perkText(); $('retryB').textContent = '판 포기'; giveUpArm = 0; }
+  if (paused) { $('perkL').textContent = perkText(); $('retryB').textContent = G.dev ? '테스트 메뉴로' : '판 포기'; giveUpArm = 0; }
 }
 let giveUpArm = 0;
 function giveUp() {
+  if (G.dev) { devOpen(); return; }
   const b = $('retryB');
   if (performance.now() - giveUpArm > 2500) { giveUpArm = performance.now(); b.textContent = '정말 포기? 한 번 더 누르기'; return; }
   paused = false; G.result = false; G.gaveUp = true; clearRun(); showEnd();
 }
 function showEnd() {
+  if (G.dev) { devOpen(); return; }   // 테스트 중 쓰러지면 메뉴로
   G.mode = 'end'; hideOv(); clearRun(); const s = G.stats, win = G.result, R = G.run;   // 판이 끝나면(승리·사망·포기) 저장도 끝
   const where = R ? `${ACTS[R.act].sub} ${ACTS[R.act].name}` : '';
   $('endT').textContent = win ? '맹세 완수' : G.gaveUp ? '판 포기' : '쓰러짐';
@@ -362,6 +392,10 @@ function start(data) {
   $('retryB').addEventListener('click', giveUp);
   $('stB').addEventListener('click', storyGo);
   $('resumeB').addEventListener('click', togglePause);
+  $('devB').addEventListener('click', () => { audioInit(); devOpen(); });
+  $('devGo').addEventListener('click', devFight);
+  $('devX').addEventListener('click', devExit);
+  $('devG').addEventListener('change', e => { DEV.god = e.target.checked; });
   // 상단 버튼: 조이스틱을 잡은 채(두 번째 손가락) 탭하면 브라우저가 click을 만들지 않으므로 손을 뗄 때 직접 처리
   for (const [id, fn] of [['pauseB', togglePause], ['fsB', toggleFs]]) {
     const b = $(id); let tapT = 0;
