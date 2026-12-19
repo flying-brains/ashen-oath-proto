@@ -93,6 +93,25 @@ const ETYPES = {
           { k: 'breath', r: 7.4, arc: 38, wind: .9, dmg: 32, par: 0, cd: 2.2, w: 1.2, rmin: 2.2, rmax: 8, burn: 1 },
           { k: 'burrow', wind: .55, track: 2.3, chase: 5, pause: .65, r: 2.8, dmg: 34, par: 0, cd: 2.2, w: 1.4, rmin: 3.5, ring: 7 },
           { k: 'vent', n: 6, r: 1.35, delay: 1.1, burn: 7, wind: .8, dmg: 28, par: 0, cd: 2.4, w: 1 }] } },
+  // 맹세의 두 증인: 둘을 동시에 상대. 하나가 붕괴하면 다른 하나가 지키러 달려옴. 하나가 쓰러지면 남은 쪽이 상대 무기까지 들고(solo), 쓰러진 쪽은 잠시 뒤 되살아남
+  kail: { name: '맹세의 증인 카일', boss: 1, elite: 1, guard: 1, twin: 'sera', scale: 1.7, hp: 1500, brk: 340, spd: 2.4, r: .75, role: 'b',
+    atk: [{ k: 'cone', r: 2.3, arc: 110, wind: .6, dmg: 20, par: 1, cd: 1.7, combo: 2, w: 2, rmax: 2.2 },
+          { k: 'line', bash: 1, r: 4.2, wind: .8, dmg: 18, par: 0, cd: 2.4, w: 1.2, rmax: 4.6 },
+          { k: 'chain', r: 7.5, wind: .85, dmg: 10, par: 0, cd: 3.2, w: 1.6, rmin: 2.2 }],
+    solo: { msg: '사슬 철퇴', spd: 1.15, atk: [
+          { k: 'cone', r: 2.4, arc: 120, wind: .55, dmg: 21, par: 1, cd: 1.5, combo: 3, w: 2, rmax: 2.3 },
+          { k: 'circle', r: 3.4, wind: .8, dmg: 26, par: 0, cd: 2.2, combo: 2, w: 1.4, rmax: 3 },
+          { k: 'line', bash: 1, r: 4.6, wind: .7, dmg: 20, par: 0, cd: 2.2, w: 1.1, rmax: 5 },
+          { k: 'chain', r: 8.5, wind: .75, dmg: 12, par: 0, cd: 2.6, w: 1.6, rmin: 2.2 }] } },
+  sera: { name: '맹세의 증인 세라', boss: 1, elite: 1, twin: 'kail', scale: 1.6, hp: 1300, brk: 300, spd: 3.0, r: .6, role: 'b',
+    atk: [{ k: 'cone', r: 3.0, arc: 40, wind: .5, dmg: 16, par: 1, cd: 1.5, combo: 3, w: 2, rmax: 2.8 },
+          { k: 'line', r: 6.5, wind: .75, dmg: 24, par: 1, cd: 2.2, w: 1.4, rmin: 3, rmax: 7 },
+          { k: 'spears', n: 6, r: 1.1, delay: 1.0, wind: .9, dmg: 22, par: 0, cd: 2.8, w: 1 }],
+    assist: { k: 'assist', wind: .5, dmg: 22, par: 1, cd: 1.5 },   // 합격: 카일이 끌어온 자리로 찔러 들어감
+    solo: { msg: '카일의 방패', spd: 1.15, guard: 1, atk: [
+          { k: 'cone', r: 3.1, arc: 50, wind: .45, dmg: 17, par: 1, cd: 1.3, combo: 4, w: 2, rmax: 2.9 },
+          { k: 'line', r: 7, wind: .7, dmg: 26, par: 1, cd: 1.9, combo: 2, w: 1.4, rmin: 3, rmax: 7.5 },
+          { k: 'spears', n: 10, r: 1.15, delay: .95, wind: .8, dmg: 24, par: 0, cd: 2.4, w: 1.2 }] } },
   oath: { name: '맹세를 깬 자', boss: 1, elite: 1, scale: 1.75, hp: 3400, brk: 460, spd: 3.0, r: .8, role: 'b',
     atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .5, dmg: 19, par: 1, cd: 1.3, combo: 3, w: 2.4, rmax: 2.4 },
           { k: 'line', r: 6, wind: .85, dmg: 32, par: 0, cd: 1.8, w: 1.2, rmin: 2.5 },
@@ -136,7 +155,8 @@ const ACTS = [
       { g: [['brute', 'brute'], ['ghoul', 'ghoul', 'caster'], ['hound', 'hound', 'skel', 'skel']], sub: '두 광전사' },
       { g: [['witch']], boss: 'witch', sub: '가까이 가면 순간이동합니다' },
     ],
-    alt: [{ g: [['varkus']], boss: 'varkus', sub: '그림자가 멈추면 곧 솟구칩니다' }] },
+    alt: [{ g: [['varkus']], boss: 'varkus', sub: '그림자가 멈추면 곧 솟구칩니다' },
+          { g: [['kail', 'sera']], boss: 'kail', title: '맹세의 두 증인 카일 & 세라', sub: '둘을 함께 쓰러뜨려야 끝납니다' }] },
   { sub: '3막', name: '맹세의 첨탑', theme: 2, hp: 1.8, dmg: 1.4, cd: .85, env: 'shard',
     story: '첨탑 꼭대기에서 맹세를 깬 자가 기다린다. 한때 너와 같은 불꽃 앞에서 맹세했던 자. 하늘에서는 식은 빛의 파편이 떨어진다.',
     waves: [
@@ -233,9 +253,11 @@ function beginAct(i) {
 
 // ---------- 공용 ----------
 const alive = () => G.en.filter(e => e.st !== 'dead' && e.st !== 'spawn');
+const untouch = e => e.under || e.st === 'downed';   // 땅속(바르쿠스)·쓰러져 되살아나는 중(쌍둥이): 맞지도, 조준되지도 않음
+const twinOf = e => e.T.twin && G.en.find(o => o.type === e.T.twin && o.st !== 'dead');
 function nearest(from, maxD, filter) {
   let best = null, bd = maxD;
-  for (const e of G.en) { if (e.st === 'dead' || e.st === 'spawn' || e.under || (filter && !filter(e))) continue; const d = dist(from, e); if (d < bd) { bd = d; best = e; } }
+  for (const e of G.en) { if (e.st === 'dead' || e.st === 'spawn' || untouch(e) || (filter && !filter(e))) continue; const d = dist(from, e); if (d < bd) { bd = d; best = e; } }
   return best;
 }
 function addFx(o) { o.t = 0; G.fx.push(o); }
@@ -416,7 +438,7 @@ function startExec(e) {
 function swingHit(H, sw, opts = {}) {
   const p = G.p; let n = 0, first = null;
   for (const e of G.en) {
-    if (e.st === 'dead' || e.st === 'spawn' || e.under) continue;
+    if (e.st === 'dead' || e.st === 'spawn' || untouch(e)) continue;
     const d = dist(p, e);
     if (d > H.r + e.T.r) continue;
     if (H.arc < 360 && d > .8 && Math.abs(angDiff(p.face, angTo(p, e))) > H.arc / 2 * Math.PI / 180 + .2) continue;
@@ -454,6 +476,22 @@ function updatePlayer(dt) {
     else {
       p.x = Q.x; p.y = Q.y; p.kx = p.ky = 0; p.st = 'hurt'; p.t = 0; p.holdT = -1;
       if (Q.tick <= 0) { Q.tick = .35; p.hp = Math.max(1, p.hp - Q.dmg); G.stats.dmgTaken += Q.dmg; addNum(p.x, p.y, Q.dmg, 'hurt'); shake(2); hbuzz(20); }
+      return;
+    }
+  }
+  if (p.pull) {   // 카일의 사슬에 끌려가는 중: 회피하면 끊음
+    const Q = p.pull, s = Q.src;
+    if (p.st === 'dodge' || p.st === 'dead' || s.st === 'dead' || s.st === 'downed') {
+      if (p.st === 'dodge') {
+        if (s.st !== 'dead' && s.st !== 'downed' && s.st !== 'broken') { releaseTok(s); s.st = 'stagger'; s.stun = 1.4; s.t = 0; s.atk = null; }
+        addText(p.x, p.y, '사슬 끊음', '#ffd23f', true); sfx('parry'); gainMom(10); hitstop(.08); burst(p.x, p.y, 14, '#c8ccd6', 4, 3);
+      }
+      p.pull = null;
+    } else {
+      Q.t += dt; const k = Math.min(1, Q.t / Q.dur), f = 1 - (1 - k) * (1 - k);
+      p.x = lerp(Q.x0, Q.tx, f); p.y = lerp(Q.y0, Q.ty, f); p.kx = p.ky = 0; keepIn(p);
+      p.st = 'hurt'; p.t = .21; p.holdT = -1;
+      if (k >= 1) { p.pull = null; p.st = 'idle'; p.t = 0; }
       return;
     }
   }
@@ -641,11 +679,11 @@ function counter(src) {
 
 // ---------- 피해 처리 ----------
 function dealDamage(e, dmg, brk, o = {}) {
-  if (e.st === 'dead' || e.st === 'spawn' || e.st === 'roar' || e.under) return;   // 땅속(바르쿠스 잠행)은 맞지 않음
+  if (e.st === 'dead' || e.st === 'spawn' || e.st === 'roar' || untouch(e)) return;   // 땅속(바르쿠스 잠행)은 맞지 않음
   const p = G.p, T = e.T;
   let blocked = false;
   const front = Math.abs(angDiff(e.face, angTo(e, p))) < 1.1;
-  if (T.guard && front && e.st !== 'broken' && e.st !== 'stagger' && !o.exec && !o.env) {
+  if ((T.guard || e.guard) && front && e.st !== 'broken' && e.st !== 'stagger' && !o.exec && !o.env) {
     if (o.heavy) brk *= 1.5; else { dmg *= .2; brk *= .5; blocked = true; }
   }
   let crit = false;
@@ -685,14 +723,37 @@ function breakEnemy(e) {
   releaseTok(e); e.st = 'broken'; e.t = 0; e.brk = 0; e.atk = null; e.z = 0; e.bdur = (e.T.boss ? 3 : 4) + 1.5 * pk('long');
   addText(e.x, e.y, '붕괴!', '#ffd23f', true); sfx('break', e); buzz([15, 20, 15]); hitstop(.1);
   if (e.shell > 0) { e.shell = 0; burst(e.x, e.y, 30, '#8d877f', 5, 5); addText(e.x, e.y - .8, '껍질 파괴', '#d8d2c8'); }
+  const q = e.T.twin && twinOf(e);
+  if (q && (q.st === 'move' || q.st === 'recover')) {   // 쌍둥이: 짝이 지키러 달려와 바로 돌진
+    q.st = 'move'; q.t = 0; q.rush = 3; q.cd = 0; q.next = q.atks.find(A => A.k === 'line') || null;
+    addText(q.x, q.y, '지켜라!', '#ffd23f', true); sfx('telY', q, 1.6);
+  }
   addFx({ k: 'ring', x: e.x, y: e.y, r0: .3, r1: 2, dur: .35, col: '#ffd23f' });
 }
+// 쌍둥이: 짝이 살아 있으면 죽지 않고 쓰러짐 → 짝은 상대 무기까지 들고(solo), 일정 시간 뒤 되살아남
+function setSolo(e, on) {
+  const S = e.T.solo; if (!S) return;
+  e.solo = on; e.atks = on ? S.atk : e.T.atk; e.spdMul = on ? S.spd : 1; e.guard = on && S.guard ? 1 : 0; e.next = null;
+  if (on) { releaseTok(e); if (e.st !== 'broken') { e.st = 'roar'; e.t = 0; e.atk = null; e.z = 0; e.roared = false; }
+     showBanner(S.msg, e.T.name); addText(e.x, e.y, S.msg, '#ff5a3a', true); sfx('break'); shake(6); }
+}
+function downTwin(e, q) {
+  releaseTok(e); e.st = 'downed'; e.t = 0; e.down = 12; e.atk = null; e.z = 0; e.hp = 0; e.brk = e.maxBrk; e.shell = 0;
+  addText(e.x, e.y, '쓰러짐', '#c8c4be', true); burst(e.x, e.y, 30, '#8d8392', 3, 5); shake(6); sfx('break', e); buzz([30, 30, 50]);
+  setSolo(q, true);
+}
+function reviveTwin(e) {
+  e.hp = Math.round(e.maxHp * .4); e.brk = e.maxBrk; e.st = 'roar'; e.t = 0; e.roared = false; e.cd = 1;
+  addText(e.x, e.y, '다시 일어섬', '#ffd23f', true); addLightFx(e.x, e.y, 5, '255,210,120', 1, .6);
+  const q = twinOf(e); if (q && q.solo) { setSolo(q, false); addText(q.x, q.y, '맹세의 두 증인', '#ffe7a0'); }
+}
 function killEnemy(e, quiet) {
+  if (e.T.twin && !quiet) { const q = twinOf(e); if (q && q.st !== 'downed') { downTwin(e, q); return; } }
   releaseTok(e); e.st = 'dead'; e.t = 0; e.atk = null; e.z = 0; if (!quiet) { G.stats.kills++; if (!e.T.boss) sfx('die', e, e.T.elite ? 1.4 : 1); }
   burst(e.x, e.y, e.T.elite ? 60 : 22, '#8d8392', 3, 5); burst(e.x, e.y, 10, '#ff7a3a', 3, 6);
   decal(e.x, e.y, 'ash', e.T.elite ? 1.8 : .9); addLightFx(e.x, e.y, e.T.elite ? 5 : 3, '255,130,60', .6, .4);
-  if (e.T.boss) {
-    // 보스가 쓰러지면 남은 졸개도 함께 무너짐
+  if (e.T.boss && !quiet) {
+    // 보스가 쓰러지면 남은 졸개도 함께 무너짐 (쌍둥이면 쓰러져 있던 짝도)
     for (const o of G.en) if (o !== e && o.st !== 'dead') killEnemy(o, true);
     G.groups = []; G.pending = []; G.hz = []; G.proj = G.proj.filter(b => b.friendly);
     G.slowT = 1.2; shake(12); buzz([60, 40, 120]); sfx('ult');
@@ -725,7 +786,7 @@ function spawnEnemy(type, near) {
 function turn(e, a, rate, dt) { const d = angDiff(e.face, a); e.face += clamp(d, -rate * dt, rate * dt); }
 function emove(e, a, s, dt) { e.x += Math.cos(a) * s * dt; e.y += Math.sin(a) * s * dt; e.walk += s * dt; }
 function startWind(e, A) {
-  e.st = 'wind'; e.t = 0; e.atk = A; e.combo = A.combo || 1; e.z = 0;
+  e.st = 'wind'; e.t = 0; e.atk = A; e.combo = A.combo || 1; e.z = 0; e.rush = 0;
   if (A.k === 'leap') { e.tx = G.p.x; e.ty = G.p.y; }
   if (A.k === 'toll') e.gapA = rand(0, TAU);
   sfxTel(e, A);
@@ -741,7 +802,7 @@ function pickAtk(e, d) {
 }
 // 보스: 토큰 없이 자기 차례를 고르고, 근접 공격은 사거리까지 다가감
 function bossThink(e, d, a, dt) {
-  const T = e.T, sp = T.spd * (e.spdMul || 1);
+  const T = e.T, rush = (e.rush = (e.rush || 0) - dt) > 0, sp = T.spd * (e.spdMul || 1) * (rush ? 1.9 : 1);
   e.bcd = (e.bcd || 0) - dt; e.sumCd = (e.sumCd || 0) - dt;
   const bl = e.atks.find(A => A.k === 'blink');
   if (bl && d < bl.near && e.bcd <= 0) { e.bcd = 4.5; e.next = null; startWind(e, bl); return; }
@@ -752,7 +813,7 @@ function bossThink(e, d, a, dt) {
     if (ready) { e.next = null; startWind(e, A); }
     return;
   }
-  if (A.rmin && d < A.rmin) { e.next = null; return; }
+  if (A.rmin && d < A.rmin && !rush) { e.next = null; return; }
   if (A.rmax && d > A.rmax) { emove(e, a, sp, dt); if (e.held > 2.5) e.next = null; return; }
   if (!ready) { emove(e, a + Math.PI / 2 * e.orbit, sp * .3, dt); return; }
   e.next = null; startWind(e, A);
@@ -777,6 +838,7 @@ function updateEnemy(e, dt) {
     case 'stagger': if (e.t >= e.stun) { e.st = 'move'; e.t = 0; } return;
     case 'broken': if (e.t >= e.bdur && !e.execLock) { e.st = 'move'; e.t = 0; e.brk = e.maxBrk; } return;
     case 'recover': if (e.t >= e.rec) { e.st = 'move'; e.t = 0; } return;
+    case 'downed': if (e.t >= e.down) reviveTwin(e); return;
     case 'under': {     // 바르쿠스 잠행: 그림자로 쫓아오다 멈추고, 빨간 원이 차면 솟구침
       const A = e.uA;
       if (!e.surf) {
@@ -853,6 +915,15 @@ function updateEnemy(e, dt) {
     if (e.cd <= 0 && !e.tok && G.tokens.r < 1 && vis && d < 9.5) { e.tok = 'r'; G.tokens.r++; startWind(e, T.atk[0]); }
   }
 }
+const assistLen = e => clamp(dist(e, G.p) + 1.2, 2.5, 9);
+function startPull(e) {
+  const p = G.p, tx = e.x + Math.cos(e.face) * (e.T.r + .9), ty = e.y + Math.sin(e.face) * (e.T.r + .9);
+  p.pull = { src: e, t: 0, dur: .42, x0: p.x, y0: p.y, tx, ty }; addText(p.x, p.y, '끌려감', '#ff9a6a');
+  const q = twinOf(e);
+  if (q && q.T.assist && !e.solo && (q.st === 'move' || q.st === 'recover')) {   // 합격기: 세라가 끌려오는 자리로 바로 찌름
+    releaseTok(q); q.next = null; q.face = angTo(q, { x: tx, y: ty }); startWind(q, q.T.assist); addText(q.x, q.y, '합격', '#ffd23f');
+  }
+}
 function shoot(e, ang, spd, dmg, par, kind) {
   const c = Math.cos(ang), s = Math.sin(ang);
   G.proj.push({ x: e.x + c * .6, y: e.y + s * .6, vx: c * spd, vy: s * spd, life: kind === 'arrow' ? 1.1 : 2.6, dmg, src: e, friendly: false, checked: false, par, kind });
@@ -860,6 +931,7 @@ function shoot(e, ang, spd, dmg, par, kind) {
 function fireRing(e, n, spd, dmg, par) { const o = rand(0, TAU); for (let i = 0; i < n; i++) shoot(e, o + i / n * TAU, spd, dmg, par, 'fire'); sfx('fire', e); }
 function strike(e, A) {
   const p = G.p, dmg = A.dmg * (e.dmgMul || 1);
+  if (A.k === 'assist') A = Object.assign({}, A, { k: 'line', r: assistLen(e) });   // 합격 찌르기: 끌려온 자리까지 돌진
   switch (A.k) {
     case 'volley': {
       const sp = (A.spread || 0) * Math.PI / 180;
@@ -951,6 +1023,16 @@ function strike(e, A) {
       addFx({ k: 'ring', x: e.x, y: e.y, r0: 2.4, r1: 1, dur: .4, col: '#bdb6ac' }); sfx('shell', e); shake(3);
       return;
     }
+    case 'chain': {     // 카일: 사슬을 던져 맞으면 앞으로 끌어옴 (끌려가는 중 회피하면 사슬이 끊기고 카일이 휘청)
+      const c = Math.cos(e.face), sn = Math.sin(e.face);
+      addFx({ k: 'chain', x0: e.x, y0: e.y, x1: e.x + c * A.r, y1: e.y + sn * A.r, dur: .35 }); sfx('chain', e);
+      if (inArea(e, { k: 'line', r: A.r }, p) && resolvePlayerHit(e, dmg, 0, null) === 'hit') startPull(e);
+      return;
+    }
+    case 'spears': {    // 세라: 하늘에서 창날이 쏟아져 바닥에 꽂힘
+      for (let i = 0; i < A.n; i++) { const a = rand(0, TAU), r = i === 0 ? 0 : rand(1.4, 4.2); addHazard(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, A.r, A.delay + i * .07, dmg, 'lance', e); }
+      addFx({ k: 'ring', x: e.x, y: e.y, r0: .4, r1: 2, dur: .3, col: '#ffe7a0' }); sfx('cast', e); return;
+    }
     case 'summon': {
       for (const t of A.sum) spawnEnemy(t, e);
       addFx({ k: 'ring', x: e.x, y: e.y, r0: .5, r1: 3, dur: .4, col: '#c77dff' }); sfx('blink', e); return;
@@ -963,7 +1045,7 @@ function strike(e, A) {
     e.x += Math.cos(e.face) * L; e.y += Math.sin(e.face) * L; keepIn(e);
     addFx({ k: 'dashline', x0, y0, x1: e.x, y1: e.y, dur: .25, col: A.par ? '#ffe7a0' : '#ff5a5a' });
     burst(e.x, e.y, 8, '#a89a8c', 3, 3); sfx('eswing', e);
-    if (hit) resolvePlayerHit(e, dmg, A.par, null);
+    if (hit && resolvePlayerHit(e, dmg, A.par, null) === 'hit' && A.bash) { p.kx = Math.cos(e.face) * 13; p.ky = Math.sin(e.face) * 13; }   // 방패 밀치기: 크게 밀려남
     return;
   }
   if (A.lunge) { e.x += Math.cos(e.face) * A.lunge; e.y += Math.sin(e.face) * A.lunge; }
@@ -986,7 +1068,7 @@ function updateProj(dt) {
     if (Math.abs(b.x) > ARENA + 2 || Math.abs(b.y) > ARENA + 2) b.life = 0;
     if (b.friendly) {
       for (const e of G.en) {
-        if (e.st === 'dead' || e.st === 'spawn' || e.under || (b.hit && b.hit.has(e)) || dist(b, e) >= .5 + e.T.r) continue;
+        if (e.st === 'dead' || e.st === 'spawn' || untouch(e) || (b.hit && b.hit.has(e)) || dist(b, e) >= .5 + e.T.r) continue;
         dealDamage(e, b.dmg, b.brk ?? 20, { kb: b.pierce ? 1.5 : 3, mom: 0, nocrit: 1 });
         if (b.pierce) b.hit.add(e); else { b.life = 0; break; }
       }
@@ -1010,7 +1092,7 @@ function updateZones(dt) {
 // 바닥 위험 지대: 표식이 차오르면 터짐 (언제나 빨강 = 패링 불가)
 // src: 보스가 깐 표식이면 그 보스 편(적)은 다치지 않고, 표식마다 예고음을 내지 않음
 function addHazard(x, y, r, delay, dmg, kind, src) { if (kind !== 'curse' && !src) sfx('hzw_' + kind, { x, y }); const h = { x: clamp(x, -ARENA + .3, ARENA - .3), y: clamp(y, -ARENA + .3, ARENA - .3), r, t: 0, wind: delay, dmg, kind, done: false, src, show: 0 }; G.hz.push(h); return h; }
-const HZ_COL = { curse: '#c77dff', lava: '#ff7a3a', shard: '#bfe0ff', echo: '#ffd9a0', wave: '#ffd9a0' };
+const HZ_COL = { lance: '#ffe7a0', curse: '#c77dff', lava: '#ff7a3a', shard: '#bfe0ff', echo: '#ffd9a0', wave: '#ffd9a0' };
 function inHz(h, p) {
   const d = dist(h, p);
   if (!h.arc || h.arc >= 360) return d < h.r + .3;
@@ -1079,7 +1161,7 @@ function updateEnv(dt) {
 }
 // 서로 겹치지 않게 밀어냄
 function separate() {
-  const L = G.en.filter(e => e.st !== 'dead' && !e.under), p = G.p;
+  const L = G.en.filter(e => e.st !== 'dead' && !untouch(e)), p = G.p;
   for (let i = 0; i < L.length; i++) {
     const a = L[i];
     for (let j = i + 1; j < L.length; j++) {
@@ -1101,8 +1183,8 @@ function startWave(W) {
   const p = G.p;
   G.W = W; G.groups = W.g.map(g => g.slice()); G.pending = G.groups.shift(); G.spawnT = 1.4; G.cleared = false; G.envT = 5; G.reT = 14;
   G.en = []; G.proj = []; G.zones = []; G.hz = []; G.tokens = { m: 0, r: 0 }; G.endT = 0;
-  p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.trap = null; p.awaken = 0; p.cd = [0, 0, 0]; p.rewin = 0; p.dodges = maxDodges(); p.crit = false; p.critN = 0; p.echo = null; p.iframe = 0;
-  if (W.boss) showBanner(ETYPES[W.boss].name, W.sub); else showBanner(W.elite ? '정예' : '전투', W.sub || encounterSub(W));
+  p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.trap = null; p.pull = null; p.awaken = 0; p.cd = [0, 0, 0]; p.rewin = 0; p.dodges = maxDodges(); p.crit = false; p.critN = 0; p.echo = null; p.iframe = 0;
+  if (W.boss) showBanner(W.title || ETYPES[W.boss].name, W.sub); else showBanner(W.elite ? '정예' : '전투', W.sub || encounterSub(W));
   if (pk('start')) p.mom = Math.max(p.mom, MOM_BAR);
   sfx('wave');
 }

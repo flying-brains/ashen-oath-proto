@@ -47,14 +47,17 @@ function hud() {
   setv('mom', 'f', p.mom >= 100, (el, v) => el.classList.toggle('full', v));
   const left = waveLeft(), A = ACTS[G.act], W = G.W || {}, col = G.run && G.run.pos && G.run.pos !== 'B' ? +G.run.pos.split('-')[0] + 1 : 0;
   setv('wave', 't', `${G.act}|${G.run && G.run.pos}|${W.elite}|${left}|${!!G.dev}`, el => { el.textContent = `${G.dev ? '테스트 · ' : ''}${A.sub} · ${W.boss ? '보스' : `${W.elite ? '정예' : '전투'}${col ? ` ${col} / 6` : ''}`}`; const s = document.createElement('small'); s.textContent = left ? `남은 적 ${left}` : '정리 완료'; el.appendChild(s); });
-  const boss = G.en.find(e => e.T.boss && e.st !== 'dead');
-  setv('boss', 'on', !!boss, (el, v) => el.classList.toggle('hide', !v));
-  if (boss) {
-    setv('bossN', 't', boss.T.name, (el, v) => el.textContent = v);
-    setv('bossF', 's', Math.max(0, boss.hp / boss.maxHp).toFixed(3), (el, v) => el.style.transform = `scaleX(${v})`);
-    setv('bossB', 's', (boss.st === 'broken' ? 0 : boss.brk / boss.maxBrk).toFixed(3), (el, v) => el.style.transform = `scaleX(${v})`);
-    setv('boss', 'p2', !!boss.p2, (el, v) => el.classList.toggle('p2', v));
-  }
+  const bosses = G.en.filter(e => e.T.boss && e.st !== 'dead');   // 쌍둥이는 체력바 둘
+  [['boss', ''], ['boss2', '2']].forEach(([id, n], i) => {
+    const boss = bosses[i]; setv(id, 'on', !!boss, (el, v) => el.classList.toggle('hide', !v));
+    if (!boss) return;
+    const dn = boss.st === 'downed';
+    setv('bossN' + n, 't', boss.T.name + (dn ? ' · 쓰러짐' : ''), (el, v) => el.textContent = v);
+    setv('bossF' + n, 's', (dn ? boss.t / boss.down : Math.max(0, boss.hp / boss.maxHp)).toFixed(3), (el, v) => el.style.transform = `scaleX(${v})`);
+    setv('bossB' + n, 's', (boss.st === 'broken' || dn ? 0 : boss.brk / boss.maxBrk).toFixed(3), (el, v) => el.style.transform = `scaleX(${v})`);
+    setv(id, 'p2', !!(boss.p2 || boss.solo), (el, v) => el.classList.toggle('p2', v));
+    setv(id, 'dn', dn, (el, v) => el.classList.toggle('down', v));
+  });
   for (let i = 0; i < 3; i++) {
     const id = 'b-s' + (i + 1);
     const free = i === 0 && p.rewin > 0;
@@ -142,7 +145,7 @@ function hpLine() { const p = G.p; return `체력 ${Math.ceil(p.hp)} / ${p.maxHp
 function openMap() {
   const R = G.run, M = runMap(), reach = reachable();
   R.inNode = null; saveRun();
-  G.mode = 'map'; G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide');
+  G.mode = 'map'; G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide'); $('boss2').classList.add('hide');
   $('mapA').textContent = `${ACTS[R.act].sub} · ${ACTS[R.act].name}`; $('mapH').textContent = hpLine(); $('mapP').textContent = perkText();
   const svg = $('mapS'), NS = 'http://www.w3.org/2000/svg', X = c => 46 + c * 108, Y = y => 18 + y * 214;
   svg.textContent = '';
@@ -186,7 +189,7 @@ function nodeDone() {
 const DEV = { t: 'brute', n: 1, act: 0, god: false, perks: {} };
 function devOpen() {
   G.dev = null; G.run = null; paused = false; hideOv(); G.mode = 'dev';
-  G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide');
+  G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide'); $('boss2').classList.add('hide');
   const chips = (id, items, key) => {
     const box = $(id); box.textContent = '';
     for (const [v, label, cls] of items) {
@@ -211,6 +214,7 @@ function devFight() {
   const T = ETYPES[DEV.t], n = T.boss ? 1 : DEV.n;
   audioInit(); newGame(); beginAct(DEV.act); G.run = null; G.dev = Object.assign({}, DEV);
   for (const [id, lv] of Object.entries(DEV.perks)) for (let i = 0; i < lv; i++) applyPerk(id); cam.x = cam.y = 0; paused = false; hideOv(); G.mode = 'play';
+  if (T.twin) { const k = T.twin === 'sera' ? 'kail' : 'sera'; startWave({ g: [['kail', 'sera']], boss: k, title: '맹세의 두 증인 카일 & 세라', sub: `테스트${DEV.god ? ' · 무적' : ''}` }); return; }   // 쌍둥이는 언제나 둘 다
   startWave({ g: [Array(n).fill(DEV.t)], boss: T.boss ? DEV.t : undefined, elite: !!T.elite, sub: `테스트 · ${T.name}${n > 1 ? ' ×' + n : ''}${DEV.god ? ' · 무적' : ''}` });
 }
 function devExit() {

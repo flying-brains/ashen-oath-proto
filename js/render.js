@@ -149,6 +149,19 @@ function drawGround() {
   const shadow = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
   for (const e of G.en) if (e.st !== 'dead' && !e.under) shadow(e.x, e.y, e.T.r * 1.15 * (1 - (e.z || 0) * .4));
   for (const e of G.en) if (e.under) drawBurrow(e);
+  for (const e of G.en) {
+    if (e.type === 'kail' && e.st !== 'dead' && e.st !== 'downed') {   // 맹세의 두 증인: 둘 사이의 사슬 같은 빛줄기
+      const q = twinOf(e);
+      if (q && q.st !== 'downed') {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,214,140,${.28 + Math.sin(G.t * 4) * .08})`; ctx.lineWidth = .09;
+        ctx.setLineDash([.28, .16]); ctx.lineDashOffset = -G.t * 1.5; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+      }
+    }
+    if (e.guard && e.st !== 'broken' && e.st !== 'dead') {   // 방패를 든 세라: 앞쪽이 막힘
+      ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.face); ctx.strokeStyle = 'rgba(200,160,70,.7)'; ctx.lineWidth = .12;
+      ctx.beginPath(); ctx.arc(0, 0, e.T.r + .35, -1.1, 1.1); ctx.stroke(); ctx.restore();
+    }
+  }
   if (G.p.st !== 'dead') shadow(G.p.x, G.p.y, .45);
   for (const b of G.proj) shadow(b.x, b.y, .12);
 
@@ -166,8 +179,8 @@ function drawGround() {
     if (A.k === 'leap') ctx.translate(e.tx, e.ty); else ctx.translate(e.x, e.y);
     ctx.rotate(e.face + (A.k === 'tail' ? Math.PI : 0));   // 꼬리 휩쓸기는 등 뒤
     ctx.lineWidth = .09; ctx.setLineDash(A.par ? [] : [.3, .18]);
-    if (A.k === 'line') {
-      const w = A.proj ? .5 : 1.4, L = A.proj ? A.r : A.r + .4;
+    if (A.k === 'line' || A.k === 'chain' || A.k === 'assist') {
+      const w = A.proj || A.k === 'chain' ? .5 : 1.4, L = A.k === 'assist' ? assistLen(e) + .4 : A.proj ? A.r : A.r + .4;
       ctx.fillStyle = `rgba(${col},.10)`; ctx.fillRect(.4, -w / 2, L, w);
       ctx.fillStyle = `rgba(${col},.35)`; ctx.fillRect(.4, -w / 2, L * f, w);
       ctx.strokeStyle = `rgba(${col},.7)`; ctx.strokeRect(.4, -w / 2, L, w);
@@ -192,7 +205,7 @@ function drawGround() {
       ctx.strokeStyle = `rgba(${col},${.45 + f * .45})`; ctx.lineWidth = .14;
       for (let i = 0; i < 3; i++) { const r = .9 + ((f * (1 + f * 2) + i / 3) % 1) * 3.4; ctx.beginPath(); if (g) ctx.arc(0, 0, r, ga + g / 2, ga - g / 2 + TAU); else ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); }
       if (g) { ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,240,200,.75)'; ctx.lineWidth = .07; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(Math.cos(ga + s * g / 2) * .9, Math.sin(ga + s * g / 2) * .9); ctx.lineTo(Math.cos(ga + s * g / 2) * 4.5, Math.sin(ga + s * g / 2) * 4.5); ctx.stroke(); } }
-    } else if (A.k === 'ring' || A.k === 'vent') {
+    } else if (A.k === 'ring' || A.k === 'vent' || A.k === 'spears') {
       ctx.strokeStyle = `rgba(${col},${.5 + f * .4})`; ctx.lineWidth = .12;
       for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(0, 0, .8 + ((f + i * .5) % 1) * 2.6, 0, TAU); ctx.stroke(); }
     } else {
@@ -260,6 +273,10 @@ function drawGround() {
     } else if (f.k === 'dashline') {
       const k = f.t / f.dur; ctx.strokeStyle = f.col; ctx.globalAlpha = (1 - k) * .7; ctx.lineWidth = .5 * (1 - k * .5); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+    } else if (f.k === 'chain') {   // 카일의 사슬: 뻗었다 감겨 돌아옴
+      const k = f.t / f.dur, ext = k < .4 ? k / .4 : 1 - (k - .4) / .6, x1 = lerp(f.x0, f.x1, ext), y1 = lerp(f.y0, f.y1, ext);
+      ctx.strokeStyle = '#9aa0ae'; ctx.lineWidth = .1; ctx.setLineDash([.14, .07]); ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#c8ccd6'; ctx.beginPath(); ctx.arc(x1, y1, .16, 0, TAU); ctx.fill();
     } else if (f.k === 'flame') {   // 화로 숨결: 앞으로 뻗어 나가는 불길
       const k = f.t / f.dur, h = f.arc / 2 * Math.PI / 180, R = f.r * Math.min(1, k / .2), al = 1 - Math.max(0, (k - .4) / .6);
       ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.a); ctx.globalCompositeOperation = 'lighter';
@@ -549,7 +566,7 @@ function eFrame(e, M) {
     case 'wind': return ['wind', e.t / e.atk.wind < .45 ? 0 : 1];
     case 'roar': return ['wind', 1];
     case 'recover': return ['rec', 0];
-    case 'broken': case 'dead': return ['broken', 0];
+    case 'broken': case 'dead': case 'downed': return ['broken', 0];
     default: return ['idle', Math.floor(G.t * 1.6 + e.x)];
   }
 }
@@ -577,6 +594,7 @@ function drawEnemy(e) {
   else if (e.st === 'wind') { const f = clamp(e.t / e.atk.wind, 0, 1); ctx.scale(1 - .03 * f, 1 + .04 * f); }
   if (e.st === 'spawn') { const f = Math.min(1, e.t / .7); ctx.globalAlpha = f; ctx.translate(0, (1 - f) * 12 * k); }
   if (e.st === 'dead') { ctx.globalAlpha = Math.max(0, 1 - e.t / .7); ctx.translate(0, e.t * 14 * k); }
+  if (e.st === 'downed') ctx.globalAlpha = .5 + Math.sin(G.t * 3) * .08;
   if (e.st === 'stagger') ctx.translate(Math.sin(e.t * 60) * 1.5 * k, 0);
   if (t === 'witch') ctx.translate(0, Math.sin(G.t * 2.4) * 2.5 * k);
   if (T.boss && (e.p2 || e.st === 'roar')) { ctx.globalCompositeOperation = 'lighter'; circ(0, -24 * k * typeScale(T), (30 + Math.sin(G.t * 10) * 3) * k * typeScale(T), t === 'witch' ? 'rgba(190,90,255,.16)' : 'rgba(255,70,30,.16)'); ctx.globalCompositeOperation = 'source-over'; }
@@ -762,6 +780,11 @@ function drawEnemyShape(e) {
 }
 
 function drawEnemyUI(e) {
+  if (e.st === 'downed') {   // 되살아나기까지 남은 시간
+    const [sx, sy] = iso(e.x, e.y), k = view.S / 48, y = sy - 40 * k;
+    ctx.fillStyle = '#e8dcc8'; ctx.font = `${Math.round(12 * k)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`부활 ${Math.ceil(e.down - e.t)}`, sx, y);
+    return;
+  }
   if (e.st === 'dead' || e.st === 'spawn' || e.under) return;
   const [sx, sy] = iso(e.x, e.y), k = view.S / 48, T = e.T, sc = T.scale || (T.elite ? 1.55 : 1), top = sy - (44 * sc + 18 + (e.z || 0) * 34 * sc) * k;
   const W = (T.elite ? 60 : 34) * k;
@@ -997,6 +1020,7 @@ function collectLights() {
     else if (t === 'ghoul' || t === 'hound') addLight(e.x, e.y, 1.4, '255,120,50', .35);
     else if (t === 'witch') addLight(e.x, e.y, 3.5, '255,120,60', .6, .1, .9);
     else if (t === 'orden') addLight(e.x, e.y, 3, '255,170,90', e.p2 ? .65 : .4, e.p2 ? .1 : 0, .9);   // 금 간 종에서 새는 빛
+    else if (t === 'sera' && e.st !== 'downed') addLight(e.x, e.y, 2.4, '220,235,255', .3, 0, .8);
     else if (t === 'oath') addLight(e.x, e.y, 3, '255,110,40', e.p2 ? .7 : .45, e.p2 ? .12 : 0, .8);
     else if (t === 'varkus') { if (e.under) addLight(e.x, e.y, 2.2, '255,110,40', e.surf ? .8 : .4, e.surf ? .12 : 0, 0); else if (!(e.shell > 0)) addLight(e.x, e.y, 3.2, '255,120,50', e.p2 ? .75 : .35 + Math.sin(G.t * 2.2) * .12, e.p2 ? .14 : 0, .6); }   // 갈라진 틈이 숨 쉬듯
     if (e.st === 'wind') {
@@ -1006,6 +1030,7 @@ function collectLights() {
       if (A.k === 'leap') { addLight(e.tx, e.ty, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'toll') { addLight(e.x, e.y, 4.5, '255,200,120', .3 + .5 * f, .1 * f, 0); continue; }
       if (A.k === 'burrow' || A.k === 'shell') continue;
+      if (A.k === 'chain' || A.k === 'assist') { const L = A.k === 'chain' ? A.r : assistLen(e); addLight(e.x + Math.cos(e.face) * L * .5, e.y + Math.sin(e.face) * L * .5, L * .6 + 1.2, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'tail') { addLight(e.x - Math.cos(e.face) * A.r * .45, e.y - Math.sin(e.face) * A.r * .45, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'breath') { addLight(e.x + Math.cos(e.face) * .8, e.y + Math.sin(e.face) * .8, 2 + f * 1.5, '255,140,50', .4 + .6 * f, .2 * f, .5); }
       if (A.k === 'cross') { addLight(e.x, e.y, A.r * .7 + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
