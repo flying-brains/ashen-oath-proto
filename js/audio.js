@@ -95,7 +95,7 @@ function aOut(t, vol, pan, wet) {
   return g;
 }
 const SGAP = { hit: .035, block: .05, swing: .03, eswing: .06, slam: .06, arrow: .06, fire: .07, spawn: .14, die: .05, telY: .08, telR: .08, cast: .15, bark: .15, fuse: .1, leap: .1,
-  bell: .2, echo: .08, boom: .06, hz_lava: .08, hz_shard: .08, hz_curse: .08, hzw_lava: .3, hzw_shard: .3, curse: .15, charge: .05, ui: .05 };
+  bell: .2, echo: .08, dig: .2, breath: .3, shell: .2, boom: .06, hz_lava: .08, hz_shard: .08, hz_curse: .08, hzw_lava: .3, hzw_shard: .3, curse: .15, charge: .05, ui: .05 };
 const sLast = {};
 let sBudget = 0, sBudgetT = 0;
 // src: 소리가 나는 곳 (적·위험 지대). 화면 왼쪽이면 왼쪽에서 들림
@@ -122,6 +122,9 @@ function sfxTel(e, A) {
   else if (e.type === 'hound') sfx('bark', e);
   else if (A.k === 'leap') sfx('leap', e, mul);
   else if (A.k === 'toll') sfx('telR', e, mul * 1.3);
+  else if (A.k === 'burrow') sfx('dig', e, mul);
+  else if (A.k === 'breath') { sfx('telR', e, mul); sfx('inhale', e, mul); }
+  else if (A.k === 'shell') sfx('shell', e, mul * .7);
   else sfx(A.par ? 'telY' : 'telR', e, mul);
 }
 const SFX = {
@@ -156,6 +159,11 @@ const SFX = {
   die(t, r, v, p) { const o = aOut(t, v, p); aNz(o, t, .35, .18, 'bandpass', 900 * r, 250, 1.2, .01); aTn(o, t, 'sine', 130 * r, 55, .15, .22); for (let i = 0; i < 4; i++) aNz(o, t + .04 + Math.random() * .2, .025, .1, 'highpass', rand(2500, 4500)); },
   pdie(t, r, v, p) { const o = aOut(t, v, 2, .5); aTn(o, t, 'sine', 160, 36, 1.5, .5); aNz(o, t, 1.3, .38, 'lowpass', 700, 90, .8); aDuck(.2, 3); },
   bell(t, r, v, p) { const o = aOut(t, v, p, .8); aMt(o, t, 98 * r, 2.4, .16, [1, 2, 2.76, 4.07, 5.4]); aFm(o, t, 196 * r, 1.41, 1.5, 1.8, .05); aTn(o, t, 'sine', 70, 40, .45, .45); aNz(o, t, .08, .25, 'bandpass', 1800, 1200, 1); aDuck(.6, 1); },
+  // 바르쿠스: 땅을 파고드는 낮은 우르릉, 화로 숨결(빨아들임 → 불길), 굳는 껍질(돌 갈리는 소리)
+  dig(t, r, v, p) { const o = aOut(t, v, p, .2); aNz(o, t, .5, .32, 'lowpass', 300 * r, 90, .9, .05); aTn(o, t, 'sine', 52 * r, 38, .45, .4, .03); for (let i = 0; i < 3; i++) aNz(o, t + i * .09 + Math.random() * .05, .05, .1, 'bandpass', rand(500, 900), 400, 1.5); },
+  inhale(t, r, v, p) { const o = aOut(t, v, p, .2); aNz(o, t, .8, .14, 'bandpass', 500 * r, 1800 * r, 1.2, .7); },
+  breath(t, r, v, p) { const o = aOut(t, v, p, .5); aNz(o, t, .75, .45, 'bandpass', 700 * r, 260, .7, .03); aNz(o, t, .7, .22, 'highpass', 2200, 1400, .7, .05); aTn(aFlt('lowpass', 500, 1, o), t, 'sawtooth', 70 * r, 50, .7, .22, .04); aDuck(.6, .8); },
+  shell(t, r, v, p) { const o = aOut(t, v, p, .2); for (let i = 0; i < 5; i++) aNz(o, t + i * .06, .07, .2, 'bandpass', rand(300, 700) * r, 300, 2); aTn(o, t, 'sine', 90 * r, 55, .35, .35); },
   echo(t, r, v, p) { const o = aOut(t, v, p, .8); aMt(o, t, 196 * r, 1.1, .07, [1, 2.76, 5.4]); aNz(o, t, .25, .2, 'lowpass', 700, 150, .8); },
   hz_lava(t, r, v, p) { SFX.boom(t, r, v, p); aNz(aOut(t, v, p), t + .1, .9, .08, 'bandpass', 2500, 1500, .7, .2); },
   hz_shard(t, r, v, p) { const o = aOut(t, v, p, .5); for (let i = 0; i < 6; i++) aFm(o, t + i * .025, rand(1800, 4200), 1.5, 1, .5, .035); aNz(o, t, .18, .18, 'highpass', 5000, 5000, .7); aTn(o, t, 'sine', 120, 50, .2, .3); },

@@ -79,6 +79,20 @@ const ETYPES = {
           { k: 'blink', wind: .4, cd: .3, near: 3.2 },
           { k: 'cage', n: 12, r: 2.6, gap: 2, wind: .8, delay: .95, dmg: 28, par: 0, cd: 2.6, w: 1.1, after: 1 },
           { k: 'summon', sum: ['ghoul', 'hound'], wind: 1.0, cd: 3, w: .6, max: 4 }] } },
+  // 꺼진 화로의 짐승: 땅속으로 숨어 그림자로 쫓아와 솟구침, 꼬리 휩쓸기, 화로 숨결, 불기둥(남는 불 장판), 식은 껍질(피해 감소)
+  varkus: { name: '꺼진 화로의 짐승 바르쿠스', boss: 1, elite: 1, scale: 2.0, hp: 2300, brk: 420, spd: 2.6, r: 1.0, role: 'b',
+    atk: [{ k: 'cone', r: 2.6, arc: 120, wind: .65, dmg: 20, par: 1, cd: 1.6, combo: 2, w: 2, rmax: 2.4, fin: { k: 'circle', r: 2.9, wind: .8, dmg: 28, par: 0 } },
+          { k: 'tail', r: 3.4, arc: 200, wind: .8, dmg: 24, par: 1, cd: 2, w: 1.3, rmax: 3.2 },
+          { k: 'breath', r: 6.8, arc: 34, wind: 1.0, dmg: 30, par: 0, cd: 2.4, w: 1.2, rmin: 2.2, rmax: 7.5 },
+          { k: 'burrow', wind: .65, track: 2.1, chase: 4.6, pause: .7, r: 2.6, dmg: 32, par: 0, cd: 2.4, w: 1.2, rmin: 4 },
+          { k: 'vent', n: 4, r: 1.3, delay: 1.2, burn: 6, wind: .85, dmg: 26, par: 0, cd: 2.6, w: .9 },
+          { k: 'shell', dur: 6, wind: .75, cd: .8, w: .6 }],
+    p2: { at: .5, msg: '다시 타오름', spd: 1.2, rec: .35, trail: 1, atk: [
+          { k: 'cone', r: 2.7, arc: 130, wind: .55, dmg: 21, par: 1, cd: 1.4, combo: 3, w: 2, rmax: 2.4, fin: { k: 'circle', r: 3.1, wind: .75, dmg: 30, par: 0 } },
+          { k: 'tail', r: 3.6, arc: 220, wind: .7, dmg: 26, par: 1, cd: 1.8, w: 1.3, rmax: 3.4 },
+          { k: 'breath', r: 7.4, arc: 38, wind: .9, dmg: 32, par: 0, cd: 2.2, w: 1.2, rmin: 2.2, rmax: 8, burn: 1 },
+          { k: 'burrow', wind: .55, track: 2.3, chase: 5, pause: .65, r: 2.8, dmg: 34, par: 0, cd: 2.2, w: 1.4, rmin: 3.5, ring: 7 },
+          { k: 'vent', n: 6, r: 1.35, delay: 1.1, burn: 7, wind: .8, dmg: 28, par: 0, cd: 2.4, w: 1 }] } },
   oath: { name: '맹세를 깬 자', boss: 1, elite: 1, scale: 1.75, hp: 3400, brk: 460, spd: 3.0, r: .8, role: 'b',
     atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .5, dmg: 19, par: 1, cd: 1.3, combo: 3, w: 2.4, rmax: 2.4 },
           { k: 'line', r: 6, wind: .85, dmg: 32, par: 0, cd: 1.8, w: 1.2, rmin: 2.5 },
@@ -121,7 +135,8 @@ const ACTS = [
       { g: [['caster', 'caster', 'shield', 'shield'], ['ghoul', 'ghoul', 'hound', 'hound'], ['archer', 'archer', 'skel', 'skel']], sub: '묘지의 파수꾼' },
       { g: [['brute', 'brute'], ['ghoul', 'ghoul', 'caster'], ['hound', 'hound', 'skel', 'skel']], sub: '두 광전사' },
       { g: [['witch']], boss: 'witch', sub: '가까이 가면 순간이동합니다' },
-    ] },
+    ],
+    alt: [{ g: [['varkus']], boss: 'varkus', sub: '그림자가 멈추면 곧 솟구칩니다' }] },
   { sub: '3막', name: '맹세의 첨탑', theme: 2, hp: 1.8, dmg: 1.4, cd: .85, env: 'shard',
     story: '첨탑 꼭대기에서 맹세를 깬 자가 기다린다. 한때 너와 같은 불꽃 앞에서 맹세했던 자. 하늘에서는 식은 빛의 파편이 떨어진다.',
     waves: [
@@ -220,7 +235,7 @@ function beginAct(i) {
 const alive = () => G.en.filter(e => e.st !== 'dead' && e.st !== 'spawn');
 function nearest(from, maxD, filter) {
   let best = null, bd = maxD;
-  for (const e of G.en) { if (e.st === 'dead' || e.st === 'spawn' || (filter && !filter(e))) continue; const d = dist(from, e); if (d < bd) { bd = d; best = e; } }
+  for (const e of G.en) { if (e.st === 'dead' || e.st === 'spawn' || e.under || (filter && !filter(e))) continue; const d = dist(from, e); if (d < bd) { bd = d; best = e; } }
   return best;
 }
 function addFx(o) { o.t = 0; G.fx.push(o); }
@@ -401,7 +416,7 @@ function startExec(e) {
 function swingHit(H, sw, opts = {}) {
   const p = G.p; let n = 0, first = null;
   for (const e of G.en) {
-    if (e.st === 'dead' || e.st === 'spawn') continue;
+    if (e.st === 'dead' || e.st === 'spawn' || e.under) continue;
     const d = dist(p, e);
     if (d > H.r + e.T.r) continue;
     if (H.arc < 360 && d > .8 && Math.abs(angDiff(p.face, angTo(p, e))) > H.arc / 2 * Math.PI / 180 + .2) continue;
@@ -626,7 +641,7 @@ function counter(src) {
 
 // ---------- 피해 처리 ----------
 function dealDamage(e, dmg, brk, o = {}) {
-  if (e.st === 'dead' || e.st === 'spawn' || e.st === 'roar') return;
+  if (e.st === 'dead' || e.st === 'spawn' || e.st === 'roar' || e.under) return;   // 땅속(바르쿠스 잠행)은 맞지 않음
   const p = G.p, T = e.T;
   let blocked = false;
   const front = Math.abs(angDiff(e.face, angTo(e, p))) < 1.1;
@@ -643,6 +658,8 @@ function dealDamage(e, dmg, brk, o = {}) {
   }
   if (T.boss) brk *= .5;   // 보스는 붕괴 저항
   if (e.st === 'broken' && !o.exec) dmg *= 1.5;
+  const shell = e.shell > 0 && e.st !== 'broken' && !o.exec;   // 식은 껍질: 피해는 크게 줄지만 붕괴는 그대로 (강공격은 더 잘 깸)
+  if (shell) { dmg *= .3; if (o.heavy) brk *= 1.4; }
   dmg = Math.max(1, Math.round(dmg * rand(.95, 1.05)));
   e.hp -= dmg; e.flash = .12; e.lastHit = G.t;
   if (e.st !== 'broken') e.brk -= brk;
@@ -652,7 +669,7 @@ function dealDamage(e, dmg, brk, o = {}) {
     G.stats.combo++; G.stats.comboT = 2.2; G.stats.maxCombo = Math.max(G.stats.maxCombo, G.stats.combo);
     if (pk('vamp') && p.st !== 'dead') p.hp = Math.min(p.maxHp, p.hp + pk('vamp'));
   }
-  addNum(e.x, e.y, dmg, o.exec ? 'exec' : crit ? 'crit' : blocked ? 'block' : 'n');
+  addNum(e.x, e.y, dmg, o.exec ? 'exec' : crit ? 'crit' : blocked || shell ? 'block' : 'n');
   if (!o.dot) { burst(e.x, e.y, blocked ? 6 : o.heavy ? 10 : 5, blocked ? '#cfe3ff' : '#ffb35a', 4, 3); addFx({ k: 'spark', x: e.x, y: e.y, dur: .14, blk: blocked }); }
   if (o.kb && !(T.elite && e.st === 'wind' && !o.stun)) { const a = angTo(p, e), k = o.kb * (T.boss ? .15 : T.elite ? .35 : blocked ? .4 : 1); e.kx = Math.cos(a) * k; e.ky = Math.sin(a) * k; }
   if (!o.dot) { hitstop(o.hs || .03); sfx(blocked ? 'block' : o.heavy ? 'heavy' : 'hit', e); hbuzz(o.heavy ? 28 : 10); }
@@ -667,6 +684,7 @@ function dealDamage(e, dmg, brk, o = {}) {
 function breakEnemy(e) {
   releaseTok(e); e.st = 'broken'; e.t = 0; e.brk = 0; e.atk = null; e.z = 0; e.bdur = (e.T.boss ? 3 : 4) + 1.5 * pk('long');
   addText(e.x, e.y, '붕괴!', '#ffd23f', true); sfx('break', e); buzz([15, 20, 15]); hitstop(.1);
+  if (e.shell > 0) { e.shell = 0; burst(e.x, e.y, 30, '#8d877f', 5, 5); addText(e.x, e.y - .8, '껍질 파괴', '#d8d2c8'); }
   addFx({ k: 'ring', x: e.x, y: e.y, r0: .3, r1: 2, dur: .35, col: '#ffd23f' });
 }
 function killEnemy(e, quiet) {
@@ -684,6 +702,7 @@ function killEnemy(e, quiet) {
 }
 function enterPhase(e) {
   const P = e.T.p2;
+  if (e.shell > 0) { e.shell = 0; burst(e.x, e.y, 40, '#ff7a3a', 5, 6); }
   releaseTok(e); e.p2 = true; e.atks = P.atk; e.spdMul = P.spd || 1; e.rec0 = P.rec; e.next = null;
   e.st = 'roar'; e.t = 0; e.atk = null; e.z = 0; e.roared = false; e.brk = e.maxBrk; e.execLock = false;
   addText(e.x, e.y, P.msg, '#ff5a3a', true); showBanner(P.msg, e.T.name); sfx('break'); shake(6); buzz([30, 30, 60]);
@@ -714,7 +733,7 @@ function startWind(e, A) {
 }
 const minions = boss => G.en.filter(o => o !== boss && o.st !== 'dead').length;
 function pickAtk(e, d) {
-  const L = e.atks.filter(A => A.w && (!A.rmin || d >= A.rmin) && (A.k !== 'summon' || ((e.sumCd || 0) <= 0 && minions(e) < A.max)));
+  const L = e.atks.filter(A => A.w && (!A.rmin || d >= A.rmin) && (A.k !== 'summon' || ((e.sumCd || 0) <= 0 && minions(e) < A.max)) && (A.k !== 'shell' || !(e.shell > 0)));
   if (!L.length) return e.atks.find(A => A.w && !A.rmin) || e.atks[0];
   let r = Math.random() * L.reduce((s, A) => s + A.w, 0);
   for (const A of L) { r -= A.w; if (r <= 0) return A; }
@@ -745,6 +764,11 @@ function updateEnemy(e, dt) {
   e.x += e.kx * dt; e.y += e.ky * dt; const dec = Math.pow(.0008, dt); e.kx *= dec; e.ky *= dec;
   if (e.cd > 0) e.cd -= dt;
   if (e.mark > 0) e.mark -= dt;
+  if (e.shell > 0) e.shell -= dt;
+  if (e.p2 && T.p2.trail && (e.st === 'move' || e.st === 'wind')) {   // 다시 타오름: 지나간 자리에 불 자국
+    const L = e.trail || (e.trail = { x: e.x, y: e.y });
+    if (Math.hypot(e.x - L.x, e.y - L.y) > 1.2) { addBurn(e.x, e.y, .85, 3.5, e, .6); L.x = e.x; L.y = e.y; }
+  }
   if (e.st !== 'broken' && e.st !== 'dead' && G.t - e.lastHit > 3) e.brk = Math.min(e.maxBrk, e.brk + e.maxBrk * .1 * dt);
   const d = dist(e, p), a = angTo(e, p);
   switch (e.st) {
@@ -753,6 +777,22 @@ function updateEnemy(e, dt) {
     case 'stagger': if (e.t >= e.stun) { e.st = 'move'; e.t = 0; } return;
     case 'broken': if (e.t >= e.bdur && !e.execLock) { e.st = 'move'; e.t = 0; e.brk = e.maxBrk; } return;
     case 'recover': if (e.t >= e.rec) { e.st = 'move'; e.t = 0; } return;
+    case 'under': {     // 바르쿠스 잠행: 그림자로 쫓아오다 멈추고, 빨간 원이 차면 솟구침
+      const A = e.uA;
+      if (!e.surf) {
+        if (e.t < A.track && d > .25) {
+          emove(e, a, A.chase * (e.spdMul || 1), dt); keepIn(e); e.face = a;
+          if ((e.digT = (e.digT || 0) - dt) <= 0) { e.digT = .45; sfx('dig', e, .7); }
+          if (Math.random() < dt * 30) G.parts.push({ x: e.x + rand(-.7, .7), y: e.y + rand(-.7, .7), z: 0, vx: rand(-1, 1), vy: rand(-1, 1), vz: rand(2, 4), life: 0, max: rand(.3, .6), col: Math.random() < .3 ? '#ff7a3a' : '#5a4c44', size: rand(2, 4) });
+        } else { e.surf = 1; e.t = 0; addHazard(e.x, e.y, A.r, A.pause, A.dmg * (e.dmgMul || 1), 'lava', e); sfx('hzw_lava', e, 1.4); shake(2); }
+      } else if (e.t >= A.pause) {
+        e.under = false; e.surf = 0; e.st = 'recover'; e.t = 0; e.rec = .85; e.recK = 'burrow'; e.face = angTo(e, p);
+        e.cd = (A.cd || 2) * rand(.8, 1.2); e.z = 0;
+        shake(8); burst(e.x, e.y, 40, '#5a4c44', 6, 7); burst(e.x, e.y, 24, '#ff7a3a', 5, 8); decal(e.x, e.y, 'crack', A.r * .9); sfx('slam', e, 1.6);
+        if (A.ring) for (let i = 0; i < A.ring; i++) { const b = i / A.ring * TAU + rand(-.15, .15); addHazard(e.x + Math.cos(b) * 3.9, e.y + Math.sin(b) * 3.9, 1.05, .5, A.dmg * .75 * (e.dmgMul || 1), 'lava', e); }
+      }
+      return;
+    }
     case 'roar': {
       if (!e.roared && e.t >= .35) {
         e.roared = true; shake(9); sfx('roar', e);
@@ -768,7 +808,8 @@ function updateEnemy(e, dt) {
         const f = e.t / A.wind;
         if (f < .5) { e.tx = clamp(p.x, -ARENA + .5, ARENA - .5); e.ty = clamp(p.y, -ARENA + .5, ARENA - .5); turn(e, angTo(e, { x: e.tx, y: e.ty }), 8, dt); }
         if (f >= .55) { const k = Math.min(1, dt * 14); e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; e.z = Math.sin(Math.PI * clamp((f - .55) / .45, 0, 1)); }
-      } else if (e.t < A.wind * track && A.k !== 'ring' && A.k !== 'toll') turn(e, a, A.proj || A.k === 'volley' ? 5 : 3.5, dt);
+      } else if (A.k === 'tail') turn(e, a + Math.PI, 5, dt);
+      else if (e.t < A.wind * track && A.k !== 'ring' && A.k !== 'toll' && A.k !== 'burrow') turn(e, a, A.proj || A.k === 'volley' ? 5 : 3.5, dt);
       if (e.t >= A.wind) {
         e.z = 0; strike(e, A);
         if (e.st !== 'wind') return;                    // 반격·자폭 등으로 상태가 바뀐 경우
@@ -776,7 +817,8 @@ function updateEnemy(e, dt) {
           if (e.combo === 1 && A.fin) { e.atk = A.fin; e.t = 0; } else e.t = A.wind * .3;
         } else {
           const base = e.atks.includes(A) ? A : e.atks.find(x => x.fin === A) || A;
-          e.st = 'recover'; e.t = 0; e.rec = A.k === 'blink' ? .15 : e.rec0 || (T.boss ? .45 : .55); e.atk = null; releaseTok(e);
+          e.st = 'recover'; e.t = 0; e.rec = A.k === 'blink' ? .15 : e.rec0 || (T.boss ? .45 : .55); e.recK = A.k; e.atk = null; releaseTok(e);
+          if (A.k === 'breath') e.rec = Math.max(e.rec, .7);
           e.cd = (base.cd || 1) * rand(.8, 1.2) * (e.cdMul || 1);
           if (A.k === 'summon') e.sumCd = 12;
         }
@@ -874,6 +916,41 @@ function strike(e, A) {
       }
       return;
     }
+    case 'tail': {      // 바르쿠스: 등을 돌린 채 꼬리로 뒤쪽을 넓게 쓸어냄
+      const back = { x: e.x, y: e.y, face: e.face + Math.PI };
+      addFx({ k: 'slash', x: e.x, y: e.y, a: back.face, r: A.r, arc: A.arc, dur: .26, col: '#ffe7a0', heavy: 1 });
+      burst(e.x + Math.cos(back.face) * 2, e.y + Math.sin(back.face) * 2, 14, '#5a4c44', 4, 3); sfx('eswing', e, 1.6); shake(3);
+      if (inArea(back, { k: 'cone', r: A.r, arc: A.arc }, p)) resolvePlayerHit(e, dmg, A.par, null);
+      return;
+    }
+    case 'breath': {    // 바르쿠스: 화로 문을 열어 앞으로 길게 불길 (2페이즈는 불길 자리에 불이 남음)
+      const c = Math.cos(e.face), sn = Math.sin(e.face);
+      addFx({ k: 'flame', x: e.x, y: e.y, a: e.face, r: A.r, arc: A.arc, dur: .65 });
+      addLightFx(e.x + c * A.r * .5, e.y + sn * A.r * .5, A.r * .6 + 1.5, '255,130,40', 1, .6); sfx('breath', e); shake(4);
+      if (inArea(e, { k: 'cone', r: A.r, arc: A.arc }, p)) resolvePlayerHit(e, dmg, 0, null);
+      if (A.burn) for (let i = 0; i < 3; i++) { const dd = 2.2 + i * 1.9; addBurn(e.x + c * dd, e.y + sn * dd, .9 + i * .1, 4.5, e); }
+      return;
+    }
+    case 'burrow': {    // 바르쿠스: 땅속으로 파고듦 → 'under' 상태에서 쫓아옴
+      releaseTok(e); e.st = 'under'; e.t = 0; e.under = true; e.surf = 0; e.uA = A; e.atk = null; e.z = 0;
+      burst(e.x, e.y, 36, '#5a4c44', 5, 6); burst(e.x, e.y, 12, '#ff7a3a', 3, 5); decal(e.x, e.y, 'crack', 1.4); sfx('dig', e, 1.5); shake(4);
+      return;
+    }
+    case 'vent': {      // 바르쿠스: 땅을 내리쳐 곳곳에 불기둥, 터진 자리는 한동안 불타는 바닥
+      shake(5); burst(e.x, e.y, 20, '#ff7a3a', 4, 6); sfx('slam', e, 1.3); sfx('hzw_lava', e, 1.4);
+      for (let i = 0; i < A.n; i++) {
+        let x, y, tries = 0;
+        if (i === 0) { const b = rand(0, TAU), r = rand(0, 1); x = p.x + Math.cos(b) * r; y = p.y + Math.sin(b) * r; }
+        else do { x = rand(-ARENA + 1.5, ARENA - 1.5); y = rand(-ARENA + 1.5, ARENA - 1.5); } while (++tries < 20 && (Math.hypot(x - p.x, y - p.y) < 2.5 || G.hz.some(h => h.kind === 'burn' && Math.hypot(h.x - x, h.y - y) < 2)));
+        addHazard(x, y, A.r, A.delay + i * .08, dmg, 'lava', e).burn = A.burn;
+      }
+      return;
+    }
+    case 'shell': {     // 바르쿠스: 껍질이 식어 굳음 → 한동안 피해 감소 (붕괴는 그대로)
+      e.shell = A.dur; addText(e.x, e.y, '식은 껍질', '#d8d2c8', true); burst(e.x, e.y, 26, '#8d877f', 3, 4);
+      addFx({ k: 'ring', x: e.x, y: e.y, r0: 2.4, r1: 1, dur: .4, col: '#bdb6ac' }); sfx('shell', e); shake(3);
+      return;
+    }
     case 'summon': {
       for (const t of A.sum) spawnEnemy(t, e);
       addFx({ k: 'ring', x: e.x, y: e.y, r0: .5, r1: 3, dur: .4, col: '#c77dff' }); sfx('blink', e); return;
@@ -909,7 +986,7 @@ function updateProj(dt) {
     if (Math.abs(b.x) > ARENA + 2 || Math.abs(b.y) > ARENA + 2) b.life = 0;
     if (b.friendly) {
       for (const e of G.en) {
-        if (e.st === 'dead' || e.st === 'spawn' || (b.hit && b.hit.has(e)) || dist(b, e) >= .5 + e.T.r) continue;
+        if (e.st === 'dead' || e.st === 'spawn' || e.under || (b.hit && b.hit.has(e)) || dist(b, e) >= .5 + e.T.r) continue;
         dealDamage(e, b.dmg, b.brk ?? 20, { kb: b.pierce ? 1.5 : 3, mom: 0, nocrit: 1 });
         if (b.pierce) b.hit.add(e); else { b.life = 0; break; }
       }
@@ -955,20 +1032,37 @@ function trapPlayer(e, dur, dmg) {
   p.trap = { t: dur, x: p.x, y: p.y, tick: .35, dmg: Math.round(dmg * .2) };
   addText(p.x, p.y, '갇힘', '#ffd9a0', true); sfx('bell', p);
 }
+// 오래 남는 불 장판 (바르쿠스): 서 있으면 0.5초마다 작은 화상, 구르는 중에는 안전
+function addBurn(x, y, r, life, src, k = 1) {
+  const L = G.hz.filter(h => h.kind === 'burn'); if (L.length >= 16) G.hz.splice(G.hz.indexOf(L[0]), 1);
+  G.hz.push({ kind: 'burn', x: clamp(x, -ARENA + .3, ARENA - .3), y: clamp(y, -ARENA + .3, ARENA - .3), r, t: 0, life, dmg: Math.round(7 * k * ((src && src.dmgMul) || 1)), src, seed: rand(0, 9) });
+}
+function burnPlayer(dmg, src) {
+  const p = G.p; p.burnCd = .5;
+  if (p.hp - dmg <= 0 || (G.dev && G.dev.god)) { hurtPlayer(dmg, src); return; }
+  p.hp -= dmg; G.stats.dmgTaken += dmg; addNum(p.x, p.y, dmg, 'hurt'); p.flash = .15; G.hurtFlash = Math.max(G.hurtFlash || 0, .15); hbuzz(15); sfx('fire', p, .7);
+}
 function updateHazards(dt) {
   const p = G.p;
+  p.burnCd = Math.max(0, (p.burnCd || 0) - dt);
   for (const h of G.hz) {
     if (h.kind === 'wave') { waveTick(h, dt); continue; }
+    if (h.kind === 'burn') {
+      h.t += dt;
+      if (p.burnCd <= 0 && p.st !== 'dead' && p.iframe <= 0 && !(p.st === 'skill' && p.skill.k === 'stance') && h.t < h.life - .3 && dist(h, p) < h.r + .2) burnPlayer(h.dmg, h);
+      continue;
+    }
     h.t += dt;
     if (h.done || h.t < h.wind) continue;
     h.done = true;
     burst(h.x, h.y, 14, HZ_COL[h.kind], 4, h.kind === 'lava' ? 8 : 5); if (h.kind !== 'echo') decal(h.x, h.y, 'scorch', h.r * .7);
     addLightFx(h.x, h.y, h.r + 1.5, h.kind === 'shard' ? '190,220,255' : h.kind === 'curse' ? '200,120,255' : h.kind === 'echo' ? '255,220,160' : '255,120,40', .9, .35); sfx(h.kind === 'echo' ? 'echo' : 'hz_' + h.kind, h); shake(2);
     if (h.kind === 'echo') addFx({ k: 'slash', x: h.x, y: h.y, a: h.face || 0, r: h.r, arc: h.arc || 360, dur: .22, col: '#ffd9a0', heavy: 1 });
+    if (h.burn) addBurn(h.x, h.y, h.r * .95, h.burn, h.src);
     if (inHz(h, p)) resolvePlayerHit(h, h.dmg, 0, null);
     if (h.kind !== 'curse' && !h.src) for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(h, e) < h.r) dealDamage(e, 18, 8, { env: 1, dot: 1, nocrit: 1 });
   }
-  G.hz = G.hz.filter(h => h.kind === 'wave' ? h.r < h.max : h.t < h.wind + .35);
+  G.hz = G.hz.filter(h => h.kind === 'wave' ? h.r < h.max : h.kind === 'burn' ? h.t < h.life : h.t < h.wind + .35);
 }
 // 막마다 다른 환경 위험
 function updateEnv(dt) {
@@ -985,7 +1079,7 @@ function updateEnv(dt) {
 }
 // 서로 겹치지 않게 밀어냄
 function separate() {
-  const L = G.en.filter(e => e.st !== 'dead'), p = G.p;
+  const L = G.en.filter(e => e.st !== 'dead' && !e.under), p = G.p;
   for (let i = 0; i < L.length; i++) {
     const a = L[i];
     for (let j = i + 1; j < L.length; j++) {

@@ -147,7 +147,8 @@ function drawGround() {
   // 그림자
   ctx.fillStyle = 'rgba(0,0,0,.42)';
   const shadow = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
-  for (const e of G.en) if (e.st !== 'dead') shadow(e.x, e.y, e.T.r * 1.15 * (1 - (e.z || 0) * .4));
+  for (const e of G.en) if (e.st !== 'dead' && !e.under) shadow(e.x, e.y, e.T.r * 1.15 * (1 - (e.z || 0) * .4));
+  for (const e of G.en) if (e.under) drawBurrow(e);
   if (G.p.st !== 'dead') shadow(G.p.x, G.p.y, .45);
   for (const b of G.proj) shadow(b.x, b.y, .12);
 
@@ -155,6 +156,7 @@ function drawGround() {
   for (const e of G.en) {
     if (e.st !== 'wind') continue;
     const A = e.atk, f = clamp(e.t / A.wind, 0, 1), col = A.par ? '255,210,63' : '255,59,74';
+    if (A.k === 'burrow' || A.k === 'shell') continue;   // 파고들기·껍질: 바닥 표시 없음 (몸짓으로 보여 줌)
     if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage') {
       ctx.strokeStyle = `rgba(190,110,255,${.4 + f * .5})`; ctx.lineWidth = .08; ctx.setLineDash([.25, .15]);
       ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(G.t * 3); ctx.beginPath(); ctx.arc(0, 0, .7 + f * .6, 0, TAU); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
@@ -162,7 +164,7 @@ function drawGround() {
     }
     ctx.save();
     if (A.k === 'leap') ctx.translate(e.tx, e.ty); else ctx.translate(e.x, e.y);
-    ctx.rotate(e.face);
+    ctx.rotate(e.face + (A.k === 'tail' ? Math.PI : 0));   // 꼬리 휩쓸기는 등 뒤
     ctx.lineWidth = .09; ctx.setLineDash(A.par ? [] : [.3, .18]);
     if (A.k === 'line') {
       const w = A.proj ? .5 : 1.4, L = A.proj ? A.r : A.r + .4;
@@ -190,11 +192,11 @@ function drawGround() {
       ctx.strokeStyle = `rgba(${col},${.45 + f * .45})`; ctx.lineWidth = .14;
       for (let i = 0; i < 3; i++) { const r = .9 + ((f * (1 + f * 2) + i / 3) % 1) * 3.4; ctx.beginPath(); if (g) ctx.arc(0, 0, r, ga + g / 2, ga - g / 2 + TAU); else ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); }
       if (g) { ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,240,200,.75)'; ctx.lineWidth = .07; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(Math.cos(ga + s * g / 2) * .9, Math.sin(ga + s * g / 2) * .9); ctx.lineTo(Math.cos(ga + s * g / 2) * 4.5, Math.sin(ga + s * g / 2) * 4.5); ctx.stroke(); } }
-    } else if (A.k === 'ring') {
+    } else if (A.k === 'ring' || A.k === 'vent') {
       ctx.strokeStyle = `rgba(${col},${.5 + f * .4})`; ctx.lineWidth = .12;
       for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(0, 0, .8 + ((f + i * .5) % 1) * 2.6, 0, TAU); ctx.stroke(); }
     } else {
-      const R = A.r + .2, h = A.k === 'cone' ? A.arc / 2 * Math.PI / 180 : Math.PI;
+      const R = A.r + .2, h = A.arc && A.k !== 'circle' && A.k !== 'leap' ? A.arc / 2 * Math.PI / 180 : Math.PI;
       sector(0, R, -h, h); ctx.fillStyle = `rgba(${col},.12)`; ctx.fill(); ctx.strokeStyle = `rgba(${col},.85)`; ctx.stroke();
       sector(0, R * f, -h, h); ctx.fillStyle = `rgba(${col},${.25 + f * .25})`; ctx.fill();
     }
@@ -202,6 +204,18 @@ function drawGround() {
   }
   // 바닥 위험 표식 (항상 빨강 점선 = 피해야 함)
   for (const h of G.hz) {
+    if (h.kind === 'burn') {   // 오래 남는 불 장판: 일렁이는 불꽃 바닥, 사라지기 직전 흐려짐
+      const al = Math.min(1, h.t / .25, (h.life - h.t) / .6), fl = .85 + Math.sin(G.t * 11 + h.seed) * .15;
+      ctx.save(); ctx.translate(h.x, h.y); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, h.r * 1.1);
+      g.addColorStop(0, `rgba(255,150,60,${.5 * al * fl})`); g.addColorStop(.6, `rgba(255,80,30,${.3 * al})`); g.addColorStop(1, 'rgba(255,60,20,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, h.r * 1.1, 0, TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(255,120,50,${.55 * al})`; ctx.lineWidth = .06; ctx.setLineDash([.2, .16]); ctx.rotate(G.t * .6 + h.seed);
+      ctx.beginPath(); ctx.arc(0, 0, h.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+      if (Math.random() < .35 * al) G.parts.push({ x: h.x + rand(-h.r, h.r) * .7, y: h.y + rand(-h.r, h.r) * .7, z: 0, vx: 0, vy: 0, vz: rand(1.5, 3), life: 0, max: rand(.4, .8), col: Math.random() < .5 ? '#ffb35a' : '#ff5a2a', size: rand(2, 3.5) });
+      continue;
+    }
     if (h.kind === 'wave') {   // 퍼지는 종소리 고리: 두꺼운 띠, 틈은 비움
       if (h.t < 0) continue;
       const a = clamp(1 - (h.r - 9) / 6, 0, 1), g = h.gap;
@@ -246,6 +260,14 @@ function drawGround() {
     } else if (f.k === 'dashline') {
       const k = f.t / f.dur; ctx.strokeStyle = f.col; ctx.globalAlpha = (1 - k) * .7; ctx.lineWidth = .5 * (1 - k * .5); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+    } else if (f.k === 'flame') {   // 화로 숨결: 앞으로 뻗어 나가는 불길
+      const k = f.t / f.dur, h = f.arc / 2 * Math.PI / 180, R = f.r * Math.min(1, k / .2), al = 1 - Math.max(0, (k - .4) / .6);
+      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.a); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, 0, .3, 0, 0, Math.max(.4, R));
+      g.addColorStop(0, `rgba(255,230,170,${.8 * al})`); g.addColorStop(.45, `rgba(255,140,50,${.6 * al})`); g.addColorStop(1, 'rgba(255,60,20,0)');
+      for (let i = 0; i < 3; i++) { const w = Math.sin(G.t * 30 + i * 2) * .06; sector(0, R * (1 - i * .12), -h * (1 - i * .25) + w, h * (1 - i * .25) + w); ctx.fillStyle = g; ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+      if (k < .6) for (let i = 0; i < 3; i++) { const d = rand(.6, R), b = f.a + rand(-h, h); G.parts.push({ x: f.x + Math.cos(b) * d, y: f.y + Math.sin(b) * d, z: rand(.2, .8), vx: Math.cos(f.a) * 3, vy: Math.sin(f.a) * 3, vz: rand(1, 3), life: 0, max: rand(.25, .5), col: Math.random() < .5 ? '#ffd27a' : '#ff6a2a', size: rand(2.5, 4.5) }); }
     } else if (f.k === 'ring') {
       const k = f.t / f.dur; ctx.strokeStyle = f.col; ctx.globalAlpha = 1 - k; ctx.lineWidth = .14;
       ctx.beginPath(); ctx.arc(f.x, f.y, lerp(f.r0, f.r1, k), 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
@@ -470,13 +492,23 @@ function drawPlayerXray() {
   const p = G.p; if (p.st === 'dead') return;
   const [px, py] = iso(p.x, p.y), k = view.S / 48, pd = p.x + p.y;
   const hidden = G.en.some(e => {
-    if (e.st === 'dead' || e.x + e.y <= pd) return false;
+    if (e.st === 'dead' || e.under || e.x + e.y <= pd) return false;
     const [ex, ey] = iso(e.x, e.y), sc = e.T.scale || (e.T.elite ? 1.55 : 1);
     return Math.abs(ex - px) < 16 * sc * k && ey > py && ey - py < 46 * sc * k;
   });
   if (hidden) silhouette(Object.assign({}, p, { flash: 0 }), '150,210,255', .55, 'source-over');
 }
 
+// 바르쿠스 잠행: 땅 밑을 지나가는 흙더미와 갈라진 틈의 불빛. 멈추면(곧 솟구침) 불빛이 세지고 흔들림
+function drawBurrow(e) {
+  const r = e.T.r * 1.5, sv = e.surf ? Math.min(1, e.t / e.uA.pause) : 0, sh = e.surf ? Math.sin(G.t * 60) * .05 * (1 + sv) : 0;
+  ctx.save(); ctx.translate(e.x + sh, e.y);
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.ellipse(0, 0, r, r * .8, e.face, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(70,56,50,.9)'; for (let i = 0; i < 6; i++) { const b = i / 6 * TAU + e.walk * .4; ctx.beginPath(); ctx.arc(Math.cos(b) * r * .55, Math.sin(b) * r * .5, r * .28, 0, TAU); ctx.fill(); }
+  ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,120,40,${.45 + sv * .5 + Math.sin(G.t * 9) * .1})`; ctx.lineWidth = .07 + sv * .06;
+  for (let i = 0; i < 4; i++) { const b = i * 1.6 + e.id; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(b) * r * .5, Math.sin(b) * r * .5); ctx.lineTo(Math.cos(b + .4) * r * (.8 + sv * .4), Math.sin(b + .4) * r * (.8 + sv * .4)); ctx.stroke(); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+}
 function enemyWeaponAng(e, sf, side) {
   if (e.st === 'wind') { const A = e.atk; if (A.k === 'circle' || A.k === 'leap' || A.k === 'ring' || A.k === 'toll' || A.k === 'fissure' || A.k === 'cross') return -Math.PI / 2 + Math.sin(G.t * 40) * .08; return sf - side * 2.2 * Math.min(1, e.t / (A.wind * .6)); }
   if (e.st === 'recover') return sf + side * 1.1;
@@ -506,6 +538,12 @@ const esReady = () => esOk || (esOk = !!ES && esImg.every(i => i.complete && i.n
 const typeScale = T => T.scale || (T.elite ? 1.55 : 1);
 // 상태 → [동작, 프레임]
 function eFrame(e, M) {
+  if (M.anims.dig) {   // 네발짐승(바르쿠스): 꼬리·숨결·파고들기 전용 동작
+    const k = e.st === 'wind' ? e.atk.k : e.st === 'recover' ? e.recK : null;
+    if (k === 'tail') return ['tail', e.st === 'wind' ? 0 : 1];
+    if (k === 'breath') return ['breath', e.st === 'wind' ? 0 : 1];
+    if (k === 'burrow') return e.st === 'wind' ? ['dig', 0] : ['wind', 1];
+  }
   switch (e.st) {
     case 'move': return ['move', Math.floor(e.walk * 2.5 / TAU * 4)];
     case 'wind': return ['wind', e.t / e.atk.wind < .45 ? 0 : 1];
@@ -517,14 +555,15 @@ function eFrame(e, M) {
 }
 // 맞았을 때 하얗게 번쩍: 같은 칸을 흰색으로 칠해 위에 덧그림 (플레이어와 공용)
 let flashCv = null;
-function flashCell(img, c, a) {
+function flashCell(img, c, a, col = '#fff') {
   if (!flashCv) flashCv = document.createElement('canvas');
   if (flashCv.width < c[3] || flashCv.height < c[4]) { flashCv.width = Math.max(flashCv.width, c[3]); flashCv.height = Math.max(flashCv.height, c[4]); }
   const g = flashCv.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c[3], c[4]);
-  g.drawImage(img, c[1], c[2], c[3], c[4], 0, 0, c[3], c[4]); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c[3], c[4]);
+  g.drawImage(img, c[1], c[2], c[3], c[4], 0, 0, c[3], c[4]); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c[3], c[4]);
   const ga = ctx.globalAlpha; ctx.globalAlpha *= a; ctx.drawImage(flashCv, 0, 0, c[3], c[4], -c[5], -c[6], c[3], c[4]); ctx.globalAlpha = ga;
 }
 function drawEnemy(e) {
+  if (e.under) return;   // 땅속: 바닥의 흙더미만 (drawBurrow)
   const T = e.T, t = T.draw || e.type, M = ES && ES.types[t];
   if (!M || !esReady()) return drawEnemyShape(e);
   const [sx, sy] = iso(e.x, e.y), k = view.S / 48, sc = view.S / M.R * typeScale(T) / typeScale(ETYPES[t]);
@@ -543,6 +582,7 @@ function drawEnemy(e) {
   if (T.boss && (e.p2 || e.st === 'roar')) { ctx.globalCompositeOperation = 'lighter'; circ(0, -24 * k * typeScale(T), (30 + Math.sin(G.t * 10) * 3) * k * typeScale(T), t === 'witch' ? 'rgba(190,90,255,.16)' : 'rgba(255,70,30,.16)'); ctx.globalCompositeOperation = 'source-over'; }
   ctx.scale(sc, sc);
   ctx.drawImage(img, c[1], c[2], c[3], c[4], -c[5], -c[6], c[3], c[4]);
+  if (e.shell > 0) flashCell(img, c, Math.min(1, e.shell / .4) * (.42 + Math.sin(G.t * 3) * .05), '#9d978f');   // 식은 껍질: 잿빛 돌처럼
   if (e.flash > 0) flashCell(img, c, Math.min(1, e.flash / .12) * .85);
   // 빛나는 부분 (구슬·손불꽃·부푼 몸): 프레임마다 내보낸 표시점에 더하기로
   const f = e.st === 'wind' ? clamp(e.t / e.atk.wind, 0, 1) : 0, fx = i => [c[7 + i * 2], c[8 + i * 2]];
@@ -722,7 +762,7 @@ function drawEnemyShape(e) {
 }
 
 function drawEnemyUI(e) {
-  if (e.st === 'dead' || e.st === 'spawn') return;
+  if (e.st === 'dead' || e.st === 'spawn' || e.under) return;
   const [sx, sy] = iso(e.x, e.y), k = view.S / 48, T = e.T, sc = T.scale || (T.elite ? 1.55 : 1), top = sy - (44 * sc + 18 + (e.z || 0) * 34 * sc) * k;
   const W = (T.elite ? 60 : 34) * k;
   if (!T.boss && (e.hp < e.maxHp || e.brk < e.maxBrk || T.elite || e.st === 'broken')) {
@@ -958,18 +998,23 @@ function collectLights() {
     else if (t === 'witch') addLight(e.x, e.y, 3.5, '255,120,60', .6, .1, .9);
     else if (t === 'orden') addLight(e.x, e.y, 3, '255,170,90', e.p2 ? .65 : .4, e.p2 ? .1 : 0, .9);   // 금 간 종에서 새는 빛
     else if (t === 'oath') addLight(e.x, e.y, 3, '255,110,40', e.p2 ? .7 : .45, e.p2 ? .12 : 0, .8);
+    else if (t === 'varkus') { if (e.under) addLight(e.x, e.y, 2.2, '255,110,40', e.surf ? .8 : .4, e.surf ? .12 : 0, 0); else if (!(e.shell > 0)) addLight(e.x, e.y, 3.2, '255,120,50', e.p2 ? .75 : .35 + Math.sin(G.t * 2.2) * .12, e.p2 ? .14 : 0, .6); }   // 갈라진 틈이 숨 쉬듯
     if (e.st === 'wind') {
       const A = e.atk, f = clamp(e.t / A.wind, 0, 1);
       if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage') { addLight(e.x, e.y, 2.6, '190,110,255', .4 + .5 * f, .15 * f, .5); continue; }
       const col = A.par ? '255,210,63' : '255,59,74';
       if (A.k === 'leap') { addLight(e.tx, e.ty, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'toll') { addLight(e.x, e.y, 4.5, '255,200,120', .3 + .5 * f, .1 * f, 0); continue; }
+      if (A.k === 'burrow' || A.k === 'shell') continue;
+      if (A.k === 'tail') { addLight(e.x - Math.cos(e.face) * A.r * .45, e.y - Math.sin(e.face) * A.r * .45, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
+      if (A.k === 'breath') { addLight(e.x + Math.cos(e.face) * .8, e.y + Math.sin(e.face) * .8, 2 + f * 1.5, '255,140,50', .4 + .6 * f, .2 * f, .5); }
       if (A.k === 'cross') { addLight(e.x, e.y, A.r * .7 + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
-      const off = A.k === 'line' || A.k === 'fissure' ? A.r * .5 : A.k === 'cone' ? A.r * .45 : A.k === 'volley' ? 3 : 0;
+      const off = A.k === 'line' || A.k === 'fissure' ? A.r * .5 : A.k === 'cone' || A.k === 'breath' ? A.r * .45 : A.k === 'volley' ? 3 : 0;
       addLight(e.x + Math.cos(e.face) * off, e.y + Math.sin(e.face) * off, (A.k === 'line' || A.k === 'fissure' ? A.r * .6 : A.k === 'volley' ? 3.5 : A.k === 'ring' ? 3.5 : A.r) + 1.4, col, .3 + .5 * f, .08 * f, 0);
     } else if (e.st === 'broken') addLight(e.x, e.y, 2, '255,210,63', .35 + Math.sin(G.t * 14) * .1);
   }
-  for (const h of G.hz) if (h.kind !== 'wave' && !h.done && h.t >= h.show) { const f = clamp(h.t / h.wind, 0, 1); addLight(h.x, h.y, h.r + 1, h.kind === 'lava' ? '255,110,40' : '255,59,74', .25 + .45 * f, .06 * f, 0); }
+  for (const h of G.hz) if (h.kind === 'burn') addLight(h.x, h.y, h.r + 1.2, '255,110,40', .5 * Math.min(1, (h.life - h.t) / .6), .08, 0);
+  for (const h of G.hz) if (h.kind !== 'wave' && h.kind !== 'burn' && !h.done && h.t >= h.show) { const f = clamp(h.t / h.wind, 0, 1); addLight(h.x, h.y, h.r + 1, h.kind === 'lava' ? '255,110,40' : '255,59,74', .25 + .45 * f, .06 * f, 0); }
   for (const b of G.proj) addLight(b.x, b.y, b.friendly ? 2 : b.kind === 'fire' ? 1.8 : 1.4, b.friendly ? '255,210,63' : b.kind === 'fire' ? (b.par ? '255,150,60' : '255,60,110') : '255,226,170', b.kind === 'fire' ? .7 : .55, b.friendly || b.kind === 'fire' ? .25 : 0);
   for (const f of G.fx) {
     const k = f.t / f.dur;
@@ -977,6 +1022,7 @@ function collectLights() {
     else if (f.k === 'ring') addLight(f.x, f.y, f.r1 + 1, hex2rgb(f.col), (1 - k) * .8, .18, .2);
     else if (f.k === 'slash') addLight(f.x + Math.cos(f.a) * f.r * .5, f.y + Math.sin(f.a) * f.r * .5, f.r * .9, hex2rgb(f.col), (1 - k) * .5, .05, .2);
     else if (f.k === 'light') addLight(f.x, f.y, f.r, f.col, (1 - k) * f.a, f.a * .4 * (1 - k));
+    else if (f.k === 'flame') addLight(f.x + Math.cos(f.a) * f.r * .5, f.y + Math.sin(f.a) * f.r * .5, f.r * .7, '255,130,40', (1 - k) * .9, .2 * (1 - k), .3);
   }
 }
 function lightPass() {
