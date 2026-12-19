@@ -177,25 +177,23 @@ def build_body():
         sph('pauldron' + n, P['spine'], 'silver', .088, keep=lambda v: v.y > -.01, loc=(0, .2, .165 * s), rot=(-.4 * s, 0, 0), scale=(1.05, .95, 1))
         sph('pauldronR2' + n, P['spine'], 'red', .078, keep=lambda v: v.y > -.01, loc=(0, .17, .19 * s), rot=(-.75 * s, 0, 0), scale=(1, .8, .9))
         cyl('pauldronRim' + n, P['spine'], 'gold', .09, .09, .014, loc=(0, .197, .166 * s), rot=(-.4 * s, 0, 0), outline=False)
-    # 머리: 얼굴(눈·눈썹·머리카락), 큰 투구와 세로 틈 면갑, 붉은 깃털
-    nk = P['neck']
-    sph('face', nk, 'skin', .118, loc=(.02, .12, 0), scale=(1, 1, 1.05))
+    # 머리: 얼굴을 완전히 덮는 둥근 투구. 가로 눈구멍 + 세로 숨구멍(T자), 가운데 능선, 금 이마띠
+    nk = P['neck']; HC, HR = (-.005, .165, 0), .2           # 투구 중심·반지름
+    sph('helmet', nk, 'silver', HR, seg=28, keep=lambda v: v.y > -.165, loc=HC, scale=(1.02, 1, 1))
+    sph('helmChin', nk, 'silver', .15, seg=22, keep=lambda v: v.x > -.02 and v.y < .04, loc=(.045, .055, 0), scale=(.95, .9, 1.1))
+    cyl('helmRim', nk, 'silver_d', .17, .158, .035, seg=28, loc=(-.012, .012, 0), scale=(1, 1, 1.05))
+    cyl('browBand', nk, 'gold', .2045, .2045, .028, seg=32, loc=(HC[0], .215, 0), scale=(1.02, 1, 1), outline=False)
+    def on_face(y, z, r=HR * 1.02 + .002):   # 투구 앞면 위 점과 그 점에서 바깥을 향하는 회전(Y축)
+        dy = y - HC[1]; x = math.sqrt(max(r * r - dy * dy - z * z, 0)); a = math.atan2(z, x)
+        return (HC[0] + x * 1.0, y, z), (0, -a, 0)
+    for z in [-.1 + .025 * k for k in range(9)]:          # 눈구멍: 앞면을 따라 휘는 굵은 가로 틈
+        loc, rot = on_face(.18, z); box('eyeSlit%d' % round(z * 1000), nk, 'slit', .03, .036, .028, loc=loc, rot=rot, outline=False, bevel=0)
+    for y in (.142, .118, .094, .07):                      # 숨구멍: 가운데 세로 틈 (T자)
+        loc, rot = on_face(y, 0); box('breath%d' % round(y * 1000), nk, 'slit', .03, .026, .02, loc=loc, rot=rot, outline=False, bevel=0)
+    sph('crest', nk, 'silver_d', HR * 1.035, seg=32, keep=lambda v: v.y > .01, loc=HC, scale=(1.02, 1, .09))   # 정수리를 앞뒤로 가르는 능선
     for s in (1, -1):
-        sph('eye%d' % s, nk, 'eye', .028, seg=12, loc=(.128, .105, .046 * s), scale=(.35, 1.3, .8), outline=False)
-        sph('eyeHi%d' % s, nk, 'white', .0085, seg=8, loc=(.139, .118, .04 * s), outline=False)
-        box('brow%d' % s, nk, 'hair', .012, .013, .045, loc=(.132, .148, .046 * s), rot=(.35 * s, 0, 0), outline=False, bevel=0)
-        cyl('tuft%d' % s, nk, 'hair', .0, .045, .11, seg=8, loc=(.05, .07, .115 * s), rot=(.25 * s, 0, -.2))
-    for z in (-.065, 0, .065):
-        cyl('bang%.2f' % z, nk, 'hair', .0, .035, .07, seg=8, loc=(.115, .165, z), rot=(0, 0, -.45))
-    sph('helmet', nk, 'silver', .195, keep=lambda v: v.y > -.03, loc=(-.01, .17, 0), scale=(1, .96, 1))
-    sph('helmetBack', nk, 'silver', .17, keep=lambda v: v.x < .02, loc=(-.04, .12, 0))
-    sph('visor', nk, 'silver', .205, keep=lambda v: v.x > .085 and v.y > .012, loc=(-.01, .17, 0), scale=(1, .96, 1.02))
-    for z in (-.088, -.044, 0, .044, .088):
-        a = math.asin(z / .2)
-        box('slit%.3f' % z, nk, 'slit', .03, .07, .02, loc=(math.cos(a) * .196 - .01, .248, z), rot=(0, -a, 0), outline=False, bevel=0)
-    box('visorRidge', nk, 'silver_d', .02, .16, .016, loc=(.18, .26, 0), rot=(0, 0, -.3), outline=False)
-    for s in (1, -1):
-        cyl('helmRivet%d' % s, nk, 'gold', .032, .032, .016, seg=12, loc=(-.01, .15, .197 * s), rot=(math.pi / 2, 0, 0), outline=False)
+        cyl('helmRivet%d' % s, nk, 'gold', .03, .03, .016, seg=12, loc=(-.01, .15, .203 * s), rot=(math.pi / 2, 0, 0), outline=False)
+        sph('cheekRivet%d' % s, nk, 'gold', .011, seg=8, loc=on_face(.06, .09 * s)[0], outline=False)
     cyl('plumeBase', nk, 'gold', .026, .03, .04, seg=12, loc=(-.01, .365, 0))
     sph('plume1', nk, 'red', .05, seg=14, loc=(-.06, .41, 0), rot=(0, 0, .55), scale=(2.1, .75, .7))
     sph('plume2', nk, 'red', .045, seg=14, loc=(-.15, .37, 0), rot=(0, 0, 1.0), scale=(1.9, .65, .6))
