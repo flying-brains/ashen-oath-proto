@@ -64,6 +64,7 @@ font:15px "Black Han Sans",sans-serif;display:grid;place-items:center;padding:0;
 #banner.on{opacity:1}
 .ov{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 60%,#2a141099,#0b090ddd);padding:20px}
 .ov.hide{display:none}
+#ov-fs{z-index:12}
 .card{width:min(620px,100%);max-height:100%;overflow:auto;text-align:center}
 .card h1{margin:0;font:clamp(40px,9vw,64px)/1.05 "Black Han Sans",sans-serif;color:#f6e7cb;text-shadow:0 0 30px #ff6a2b77,0 4px 0 #000}
 .card h2{margin:0 0 10px;font:34px/1.1 "Black Han Sans",sans-serif;color:#f6e7cb}
@@ -172,6 +173,13 @@ font:15px "Black Han Sans",sans-serif;display:grid;place-items:center;padding:0;
     <button class="go alt" id="retryB">이 막 다시</button>
     <button class="go alt" id="restartB">처음부터</button>
     <button class="go alt" id="pauseFsB">전체화면</button>
+  </div>
+</div>
+<div class="ov hide" id="ov-fs">
+  <div class="card">
+    <h2>전체화면으로 플레이</h2>
+    <p>모바일 가로 화면은 전체화면에서만 플레이할 수 있습니다.<br>전체화면이 풀리면 전투가 자동으로 멈춥니다.</p>
+    <button class="go" id="fsGoB">전체화면으로 계속</button>
   </div>
 </div>
 <div class="ov hide" id="ov-end">

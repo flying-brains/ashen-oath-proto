@@ -76,6 +76,7 @@ function autoQuality(ms) {
 // 프레임 제한: 120Hz 화면에서도 기본 60번만 그려 발열·배터리를 줄임. 메뉴·이야기 화면은 30번
 function frameGap() { const c = G.mode === 'play' && !paused ? settings.cap : Math.min(30, settings.cap || 30); return c ? 1000 / c : 0; }
 function frame(ts) {
+  checkFsGate();
   const gap = frameGap();
   if (gap) {   // 다음에 그릴 시각을 누적해 맞춤 → 90·120·144Hz 어느 화면에서도 평균이 목표 횟수가 됨
     if (ts < nextT - 2) { requestAnimationFrame(frame); return; }
@@ -164,7 +165,7 @@ function perkText() {
   return L.length ? '각인: ' + L.join(' · ') : '아직 각인이 없습니다';
 }
 function togglePause() {
-  if (G.mode !== 'play') return;
+  if (G.mode !== 'play' || fsGate) return;
   paused = !paused; $('ov-pause').classList.toggle('hide', !paused); sfx('ui');
   if (paused) { $('perkL').textContent = perkText(); $('retryB').textContent = retryLabel(); }
 }
@@ -192,17 +193,32 @@ function toast(msg) {
 }
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
 function syncFs() { document.body.classList.toggle('fs', !!fsEl()); $('pauseFsB').textContent = fsEl() ? '전체화면 끝내기' : '전체화면'; resize(); }
+// 모바일 가로 화면은 전체화면에서만 플레이. 전체화면이 불가능한 곳(아이폰, 홈 화면 앱, 막힌 임베드)은 예외
+const fsReq = () => { const el = document.documentElement; return el.requestFullscreen || el.webkitRequestFullscreen; };
+const mqLand = matchMedia('(pointer:coarse) and (orientation:landscape)'), mqApp = matchMedia('(display-mode: fullscreen), (display-mode: standalone)');
+let fsBlocked = false, fsGate = false;
+function fsGateNeeded() {
+  return mqLand.matches && !mqApp.matches && !fsBlocked && !fsEl() && !!fsReq() && (document.fullscreenEnabled || document.webkitFullscreenEnabled) !== false;
+}
+function checkFsGate() {
+  const need = G.mode === 'play' && fsGateNeeded();
+  if (need === fsGate) return;
+  fsGate = need; $('ov-fs').classList.toggle('hide', !need);
+  if (need) { paused = true; input.mag = 0; }
+  else if ($('ov-pause').classList.contains('hide')) paused = false;
+}
 // 버튼 클릭 안에서만 호출해야 브라우저가 허용함
 async function toggleFs() {
   try {
     if (fsEl()) { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    const el = document.documentElement, req = fsReq();
     if (!req) throw new Error('unsupported');
     // 일부 임베드 화면은 요청에 응답하지 않으므로 1.5초 안에 전환되지 않으면 실패로 처리
     await Promise.race([req.call(el, { navigationUI: 'hide' }), new Promise(r => setTimeout(r, 1500))]);
     if (!fsEl()) throw new Error('blocked');
     try { await screen.orientation?.lock?.('landscape'); } catch (e) { }   // 안드로이드: 가로 고정
   } catch (e) {
+    fsBlocked = true; checkFsGate();   // 전체화면이 막힌 곳이면 더 묻지 않고 그냥 플레이
     const ios = /iPhone|iPod/.test(navigator.userAgent);
     toast(ios ? '아이폰 브라우저는 전체화면을 지원하지 않습니다. 공유 → 홈 화면에 추가로 열면 주소창 없이 볼 수 있습니다.'
               : '이 화면에서는 전체화면이 막혀 있습니다. 페이지를 브라우저 새 탭에서 열어 다시 눌러 주세요.');
@@ -241,6 +257,12 @@ function start(data) {
     b.addEventListener('click', () => { if (performance.now() - tapT > 600) fn(); });   // 마우스·키보드, 그리고 방금 처리한 탭의 중복 click은 무시
   }
   $('pauseFsB').addEventListener('click', toggleFs);
+  $('fsGoB').addEventListener('click', () => { if (!fsEl()) toggleFs(); });
+  // 모바일 가로: 메뉴 버튼(새로 시작·이어하기·계속 등)을 누를 때 전체화면도 함께 켬 (버튼 탭이어야 브라우저가 허용)
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('.go, .pk'); if (!b || /^(startFsB|pauseFsB|fsGoB)$/.test(b.id)) return;
+    if (fsGateNeeded()) toggleFs();
+  }, true);
   $('startFsB').addEventListener('click', () => { if (!fsEl()) toggleFs(); loadRun() ? continueRun() : play(); });
   document.addEventListener('fullscreenchange', syncFs); document.addEventListener('webkitfullscreenchange', syncFs);
   addEventListener('keydown', e => {
