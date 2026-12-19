@@ -234,8 +234,12 @@ function start(data) {
   $('retryB').addEventListener('click', retryAct);
   $('stB').addEventListener('click', storyGo);
   $('resumeB').addEventListener('click', togglePause);
-  $('pauseB').addEventListener('click', togglePause);
-  $('fsB').addEventListener('click', toggleFs);
+  // 상단 버튼: 조이스틱을 잡은 채(두 번째 손가락) 탭하면 브라우저가 click을 만들지 않으므로 손을 뗄 때 직접 처리
+  for (const [id, fn] of [['pauseB', togglePause], ['fsB', toggleFs]]) {
+    const b = $(id); let tapT = 0;
+    b.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') return; tapT = performance.now(); fn(); });   // 터치 pointerup도 전체화면 요청이 허용되는 사용자 동작
+    b.addEventListener('click', () => { if (performance.now() - tapT > 600) fn(); });   // 마우스·키보드, 그리고 방금 처리한 탭의 중복 click은 무시
+  }
   $('pauseFsB').addEventListener('click', toggleFs);
   $('startFsB').addEventListener('click', () => { if (!fsEl()) toggleFs(); loadRun() ? continueRun() : play(); });
   document.addEventListener('fullscreenchange', syncFs); document.addEventListener('webkitfullscreenchange', syncFs);
