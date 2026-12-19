@@ -346,6 +346,7 @@ function playerSword(p, sf) {
   }
   if (p.st === 'exec') return p.t < .38 ? -Math.PI / 2 : sf + .5 * side;
   if (p.st === 'parry') return sf - side * 1.3;
+  if (p.st === 'riposte') { const k = clamp(p.t / .1, 0, 1); return sf - side * 1.3 + side * 2.6 * k; }
   return -Math.PI / 2 - side * .7;
 }
 // ---------- 플레이어 스프라이트: tools/sprite-gen.html이 3D 모델을 8방향으로 구운 시트 ----------
@@ -373,6 +374,7 @@ function pFrame(p) {
     case 'charge': a = 'heavy'; break;
     case 'dodge': a = 'roll'; f = clamp(p.t / .4, 0, .99) * 5; face = Math.atan2(p.ddy, p.ddx); break;
     case 'parry': a = 'parry'; break;
+    case 'riposte': a = 'slashA'; f = p.t < .1 ? 1 + p.t / .1 * 4 : 5; break;   // 패링 성공: 빠르게 되받아 벰
     case 'hurt': a = 'hurt'; break;
     case 'exec': plunge(p.t, .38); break;
     case 'dead': a = 'dead'; f = Math.min(3, p.t / .15); break;

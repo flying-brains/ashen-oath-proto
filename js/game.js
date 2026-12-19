@@ -319,7 +319,7 @@ function pressAttack() {
   p.holdT = 0;
   // 이어 딛기: 회피 끝무렵·직후의 공격은 4타째 마무리로
   if (pk('d_flow') && !p.flowUsed && (p.st === 'dodge' ? p.t >= .15 : p.st === 'idle' && G.t - p.dodgeAt < .8)) { p.flowUsed = true; startLight(3); burst(p.x, p.y, 8, '#9fd4ff', 3, 3); return; }
-  if (p.st === 'idle' || (p.st === 'dodge' && p.t >= .3)) startLight();
+  if (p.st === 'idle' || (p.st === 'dodge' && p.t >= .3) || (p.st === 'riposte' && p.t >= .12)) startLight();
   else if (p.st === 'atk') p.queued = true;
 }
 function releaseAttack() {
@@ -344,10 +344,11 @@ function parryWindow() {
 }
 function pressDodge() {
   const p = G.p;
-  if (p.st === 'dead' || p.st === 'exec' || p.st === 'parry') return;
+  if (p.st === 'dead' || p.st === 'exec' || p.st === 'parry' || (p.st === 'riposte' && p.t < .12)) return;
   if (p.st === 'skill' && (p.skill.k === 'ult' || p.skill.k === 'counter' || (p.skill.k === 'dash' && p.t < p.skill.dur))) return;
   if (p.st === 'hurt' && p.t < .2) return;
-  if (parryWindow()) { p.st = 'parry'; p.t = 0; p.holdT = -1; return; }   // 회피 버튼에 통합된 패링
+  // 회피 버튼에 통합된 패링: 방향을 누르고 있으면 언제나 회피, 손을 떼고 누를 때만 패링. 패링을 시작하는 순간 0.12초 무적(동시에 들어온 빨간 공격 대비)
+  if (moveVec().m <= 0 && parryWindow()) { p.st = 'parry'; p.t = 0; p.holdT = -1; p.iframe = Math.max(p.iframe, .12); return; }
   if (p.dodges <= 0) return;
   p.dodges--; p.holdT = -1; p.chargeLv = 0;
   const mv = moveVec(); let a;
@@ -553,6 +554,7 @@ function updatePlayer(dt) {
       break;
     }
     case 'parry': if (p.t >= .3) p.st = 'idle'; break;
+    case 'riposte': if (p.t >= .3) p.st = 'idle'; break;   // 패링 성공 후 되받아 베는 동작 (0.12초부터 공격·회피로 끊을 수 있음)
     case 'hurt': if (p.t >= .3) p.st = 'idle'; break;
     case 'exec': {
       const e = p.execE, k = Math.min(1, p.t / .15);
@@ -658,7 +660,10 @@ function parrySuccess(e, proj) {
   const p = G.p;
   if (proj) { proj.vx *= -1.4; proj.vy *= -1.4; proj.friendly = true; proj.life = 1.2; proj.dmg = Math.max(24, proj.dmg * 1.4) * (pk('reflect') ? 2 : 1); if (pk('reflect')) { proj.pierce = true; proj.hit = new Set(); } }
   else { releaseTok(e); dealDamage(e, 8, 40, { mom: 0, nocrit: 1 }); if (e.st !== 'broken' && e.st !== 'dead') { e.st = 'stagger'; e.stun = 1.1; e.t = 0; e.atk = null; } }
-  p.crit = true; gainMom(20); G.stats.parry++; p.st = 'idle'; p.iframe = .2;
+  p.crit = true; gainMom(20); G.stats.parry++; p.iframe = .3;
+  const rt = e || (proj && proj.src);   // 되받아치기 동작: 공격한 적 쪽으로 칼을 휘두름 (투사체면 쏜 쪽)
+  p.st = 'riposte'; p.t = 0; p.holdT = -1; if (rt) p.face = angTo(p, rt);
+  addFx({ k: 'slash', x: p.x, y: p.y, a: p.face, r: 1.8, arc: 150, dur: .2, col: '#ffe7a0', heavy: 1 });
   const foe = e || (proj && proj.src), live = foe && foe.T && foe.st !== 'dead' && foe.st !== 'spawn';
   if (live && pk('p_mark')) foe.mark = 5;
   if (live && pk('p_lunge') && dist(p, foe) < 10) {   // 칼끝 응수: 그 적 앞으로 순간이동하며 벰 (치명타 보상은 남겨 둠)
