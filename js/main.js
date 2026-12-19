@@ -29,6 +29,15 @@ function handleQueue() {
 const hc = new Map();
 function setv(id, key, v, fn) { const k = id + key; if (hc.get(k) === v) return; hc.set(k, v); fn($(id), v); }
 function cdv(id, f) { setv(id, 'cd', f.toFixed(2), (el, v) => el.querySelector('.cd').style.setProperty('--c', v + 'turn')); }
+// 쿨타임: 남은 초 숫자 + 흐린 이름, 끝나는 순간 한 번 반짝임
+function cdSec(id, s) {
+  const on = s > .05;
+  const was = hc.get(id + 'on');
+  setv(id, 'on', on, (el, v) => { el.classList.toggle('oncd', v); if (!v && was && G.mode === 'play') { el.classList.remove('rdyf'); void el.offsetWidth; el.classList.add('rdyf'); } });
+  setv(id, 'sec', on ? (s < 1 ? s.toFixed(1) : String(Math.ceil(s))) : '', (el, v) => {
+    let t = el.querySelector('.t'); if (!t) { t = document.createElement('b'); t.className = 't'; el.appendChild(t); } t.textContent = v;
+  });
+}
 function hud() {
   const p = G.p; if (!p) return;
   setv('hpf', 's', (p.hp / p.maxHp).toFixed(3), (el, v) => el.style.transform = `scaleX(${v})`);
@@ -47,13 +56,13 @@ function hud() {
   }
   for (let i = 0; i < 3; i++) {
     const id = 'b-s' + (i + 1);
-    cdv(id, p.cd[i] / skillCd(i));
+    cdv(id, p.cd[i] / skillCd(i)); cdSec(id, p.cd[i]);
     setv(id, 'no', p.mom < SKILLS[i].cost - .01, (el, v) => el.classList.toggle('no', v));
   }
   cdv('b-ult', p.mom >= 100 ? 0 : 1 - p.mom / 100);
   setv('b-ult', 'r', p.mom >= 100, (el, v) => el.classList.toggle('rdy', v));
   setv('dgN', 't', '●'.repeat(p.dodges) + '○'.repeat(Math.max(0, maxDodges() - p.dodges)), (el, v) => el.textContent = v);
-  cdv('b-dodge', p.dodges === 0 ? 1 - p.dodgeRe / 1.5 : 0);
+  cdv('b-dodge', p.dodges === 0 ? 1 - p.dodgeRe / 1.5 : 0); cdSec('b-dodge', p.dodges === 0 ? 1.5 - p.dodgeRe : 0);
   setv('potN', 't', String(p.potions), (el, v) => el.textContent = v);
   cdv('b-pot', p.potions ? p.potCd : 1);
   const ex = G.mode === 'play' && !!execTarget() && p.st !== 'exec';
