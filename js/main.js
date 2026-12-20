@@ -261,6 +261,8 @@ function waveDone() {
   if (G.tut) return;
   if (G.dev) { G.dev.prac ? pracOpen() : devOpen(); return; }
   const R = G.run, k = R.reward || 'fight', W = curWave();
+  const newU = checkUnlocks(k === 'boss' ? R.act : -1);
+  if (newU.length) { toast(`새 각인 해금: ${newU.map(P => P.name).join(', ')}`); sfx('perk'); }
   if (k === 'boss') {
     gainAsh(70);
     if (R.act >= ACTS.length - 1) { G.result = true; clearRun(); showEnd(); return; }
@@ -439,6 +441,54 @@ function refreshTitle() {
   b.hidden = !sv; if (sv) b.textContent = `이어하기 · ${ACTS[sv.act].sub}${sv.inNode ? ' 전투 다시' : ' 지도'}`;
 }
 
+// ---------- 각인 도감: 해금한 각인과 잠긴 각인의 조건 ----------
+function openBook() {
+  $('ov-title').classList.add('hide'); sfx('ui');
+  const L = PERKS.filter(P => !P.rare).concat(PERKS.filter(P => P.rare)), all = L.length, got = L.filter(P => isUnlocked(P.id)).length;
+  $('bookH').textContent = `해금한 각인 ${got} / ${all}`;
+  const box = $('bookC'); box.textContent = '';
+  const item = P => {
+    const u = unlockOf(P.id), ok = isUnlocked(P.id), d = el('div', 'ci' + (ok ? '' : ' lock'));
+    if (ok) d.append(el('b', null, P.name + (u ? ' ✦' : '')), el('span', null, P.desc));
+    else if (u.hidden) d.append(el('b', null, '🔒 ???'), el('span', null, '해금 조건: ???'));
+    else d.append(el('b', null, '🔒 ' + P.name), el('span', null, P.desc), el('em', null, '해금 조건: ' + u.how));
+    return d;
+  };
+  for (const [t, v] of Object.entries(TAGS)) {
+    const ps = L.filter(P => P.tag === t), sec = el('section', 'cs'); sec.style.setProperty('--tc', v.col);
+    const h = el('div', 'ch'); h.append(el('b', null, `${v.n} 계열`), el('em', null, `${ps.filter(P => isUnlocked(P.id)).length} / ${ps.length}`)); sec.appendChild(h);
+    const O = OATHS[t], od = el('div', 'ci oath'); od.append(el('b', null, `${O.name} · 맹세`), el('span', null, `${O.desc} (이 계열 각인 ${OATH_NEED}개를 모으면 나옴)`)); sec.appendChild(od);
+    ps.forEach(P => sec.appendChild(item(P))); box.appendChild(sec);
+  }
+  const gs = L.filter(P => !P.tag), sec = el('section', 'cs gen');
+  const h = el('div', 'ch'); h.append(el('b', null, '일반 각인'), el('em', null, `${gs.filter(P => isUnlocked(P.id)).length} / ${gs.length}`)); sec.appendChild(h);
+  gs.forEach(P => sec.appendChild(item(P))); box.appendChild(sec);
+  $('ov-book').classList.remove('hide');
+}
+// ---------- 설정 (시작 메뉴): 일시정지 화면의 옵션을 옮겨 와 함께 씀 + 진행도 초기화 ----------
+let resetArm = 0;
+function openSettings() {
+  $('ov-title').classList.add('hide'); sfx('ui');
+  $('setO').appendChild(document.querySelector('.opt')); applySettings();
+  resetArm = 0; $('resetB').textContent = '진행도 초기화'; $('resetB').classList.remove('warn'); $('setH').textContent = '';
+  $('ov-set').classList.remove('hide');
+}
+function closeSettings() {
+  sfx('ui'); $('ov-pause').querySelector('.card').insertBefore(document.querySelector('.opt'), $('perkL'));
+  $('ov-set').classList.add('hide'); refreshTitle(); $('ov-title').classList.remove('hide');
+}
+// 두 번 눌러야 지워짐: 해금 각인, 만난 보스(보스 연습), 튜토리얼 완료, 첫 만남 안내, 진행 중인 판 (설정은 남김)
+function resetProgress() {
+  const b = $('resetB');
+  if (performance.now() - resetArm > 4000) {
+    resetArm = performance.now(); b.textContent = '한 번 더 누르면 지워집니다'; b.classList.add('warn');
+    $('setH').textContent = '해금한 각인, 만난 보스 기록, 튜토리얼 완료, 진행 중인 판이 모두 지워집니다. 설정은 그대로입니다.'; sfx('ui'); return;
+  }
+  try { for (const k of [UNLOCK_KEY, BOSS_KEY, SEEN_KEY, TUT_KEY]) localStorage.removeItem(k); } catch (e) { }
+  clearRun(); resetArm = 0; b.textContent = '진행도 초기화'; b.classList.remove('warn');
+  $('setH').textContent = '진행도를 초기화했습니다.'; sfx('break');
+}
+
 // ---------- 전체화면 ----------
 let toastT = 0;
 function toast(msg) {
@@ -510,6 +560,11 @@ function start(data) {
   $('pracB').addEventListener('click', () => { audioInit(); sfx('ui'); pracOpen(); });
   $('pracGo').addEventListener('click', pracFight);
   $('pracX').addEventListener('click', goTitle);
+  $('bookB').addEventListener('click', () => { audioInit(); openBook(); });
+  $('bookX').addEventListener('click', () => { sfx('ui'); $('ov-book').classList.add('hide'); $('ov-title').classList.remove('hide'); });
+  $('setB').addEventListener('click', () => { audioInit(); openSettings(); });
+  $('setX').addEventListener('click', closeSettings);
+  $('resetB').addEventListener('click', resetProgress);
   { let n = 0, t0 = 0; $('ov-title').querySelector('h1').addEventListener('click', () => {   // 숨긴 개발자 테스트: 제목을 빠르게 5번 누르면 나타남
     const now = performance.now(); n = now - t0 < 600 ? n + 1 : 1; t0 = now; if (n >= 5) { $('devB').hidden = false; sfx('ui'); } }); }
   $('tutDoneB').addEventListener('click', goTitle);

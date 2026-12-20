@@ -129,10 +129,32 @@ const tagCount = tag => PERKS.filter(P => P.tag === tag && pk(P.id)).length;
 const oathReady = () => Object.entries(OATHS).filter(([t, O]) => tagCount(t) >= OATH_NEED && !pk(O.id)).map(([, O]) => O);
 // 각인 3장: 맹세가 준비됐으면 한 장은 맹세. 이미 고른 계열은 더 자주 나옴
 // 형태 각인은 스킬마다 하나 · 대가 각인(rare)은 정예·보스 보상에서만 · 맹세 말고 고른 것 중 하나는 플레이 방식을 바꾸는 각인(act)
+// 해금 각인: 처음에는 숨겨져 있다가 막을 클리어하거나 조건을 채우면 선택지·상점·사건에 나옴 (판 밖에서 영구 저장)
+// hidden: 도감에서 조건까지 ???로 보임
+const UNLOCK_KEY = 'ashen-oath-unlock';
+const UNLOCKS = [
+  { id: 'p_lunge', how: '1막 클리어', act: 0 },
+  { id: 'd_rush', how: '2막 클리어', act: 1 },
+  { id: 'x_burst', how: '3막 클리어', act: 2 },
+  { id: 'm_over', how: '최종장 클리어', act: 3 },
+  { id: 'pdcrit', how: '한 판에서 완벽 회피 20번', hidden: 1, test: () => G.stats.perfect >= 20 },
+];
+const unlockData = () => { try { return JSON.parse(localStorage.getItem(UNLOCK_KEY) || '{}'); } catch (e) { return {}; } };
+const unlockOf = id => UNLOCKS.find(u => u.id === id);
+const isUnlocked = id => !unlockOf(id) || !!unlockData()[id];
+// 막 클리어(act) 또는 전투가 끝날 때마다 조건 확인. 새로 풀린 각인 목록을 돌려줌 (연습·테스트·튜토리얼은 제외)
+function checkUnlocks(act) {
+  if (G.dev || G.tut || !G.run) return [];
+  const d = unlockData(), got = UNLOCKS.filter(u => !d[u.id] && (u.act !== undefined ? u.act === act : u.test && u.test()));
+  if (!got.length) return [];
+  for (const u of got) d[u.id] = 1;
+  try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(d)); } catch (e) { }
+  return got.map(u => perkDef(u.id));
+}
 function rollPerks(n = 3, exclude = [], rare = false) {
   const out = oathReady().slice(0, 1);
   const forms = PERKS.filter(P => P.sk !== undefined && pk(P.id)).map(P => P.sk);
-  let pool = PERKS.filter(P => pk(P.id) < P.max && !exclude.includes(P.id) && (!P.rare || rare) && !(P.sk !== undefined && forms.includes(P.sk)));
+  let pool = PERKS.filter(P => pk(P.id) < P.max && !exclude.includes(P.id) && (!P.rare || rare) && isUnlocked(P.id) && !(P.sk !== undefined && forms.includes(P.sk)));
   while (out.length < n && pool.length) {
     const w = pool.map(P => P.tag ? 1 + (tagCount(P.tag) ? 2 : 0) : 1.2), tot = w.reduce((a, b) => a + b, 0);
     let x = Math.random() * tot, i = 0; while ((x -= w[i]) > 0 && i < pool.length - 1) i++;
