@@ -83,6 +83,14 @@ function aFm(o, t, f, ratio, idx, dur, vol) {
   aOsc('sine', f * ratio, t, t + dur, mg);
   mg.gain.setValueAtTime(f * idx, t); mg.gain.exponentialRampToValueAtTime(f * .02 + 1, t + dur); mg.connect(c.frequency);
 }
+// 찌그러뜨림: 소리를 세게 눌러 거칠게 (곡선은 세기별로 한 번만 만듦)
+const DCURVE = {};
+function aDist(to, k = 4) {
+  if (!DCURVE[k]) { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); } DCURVE[k] = c; }
+  const w = actx.createWaveShaper(); w.curve = DCURVE[k]; w.oversample = '2x'; w.connect(to); return w;
+}
+// 자잘한 파편음·불씨 여러 개
+function aCrk(o, t, n, spread, vol, f0, f1) { for (let i = 0; i < n; i++) { const f = rand(f0, f1); aNz(o, t + Math.random() * spread, rand(.008, .03), vol * rand(.5, 1), 'bandpass', f, f * rand(.6, .8), 2); } }
 function aDuck(to, dur) {
   if (!AU.duck) return; const g = AU.duck.gain, t = actx.currentTime;
   g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(to, t + .06); g.setTargetAtTime(1, t + .25, dur / 3);
@@ -138,15 +146,18 @@ const SFX = {
   eswing(t, r, v, p) { aNz(aOut(t, v, p), t, .22, .17, 'bandpass', 350 * r, 1500 * r, 1.2, .06); },
   slam(t, r, v, p) { const o = aOut(t, v, p, .2); aTn(o, t, 'sine', 110 * r, 38, .35, .5); aNz(o, t, .35, .4, 'lowpass', 900, 160, .8); },
   leap(t, r, v, p) { aNz(aOut(t, v, p), t, .55, .16, 'bandpass', 220 * r, 1300 * r, 1.4, .35); },
-  hit(t, r, v, p) { const o = aOut(t, v, p, .06); aTn(o, t, 'sine', 165 * r, 55, .1, .45); aNz(o, t, .07, .38, 'bandpass', 1400 * r, 700, 1); aNz(o, t, .03, .16, 'highpass', 3800, 3800, .7); },
-  heavy(t, r, v, p) { const o = aOut(t, v, p, .18); aTn(o, t, 'sine', 125 * r, 36, .28, .6); aNz(o, t, .3, .5, 'lowpass', 1300, 260, .8); aNz(o, t, .05, .22, 'highpass', 2600, 2600, .7); },
+  // 평타: 화염 타격 (퍽 + 화르륵 + 타닥 불씨)
+  hit(t, r, v, p) { const o = aOut(t, v, p, .3); aTn(o, t, 'sine', 160 * r, 55, .1, .5); aNz(o, t, .05, .45, 'bandpass', 1600 * r, 900, 1.3); aNz(o, t + .02, .35, .3, 'bandpass', 600 * r, 2600 * r, .9, .03); aNz(o, t + .02, .3, .1, 'highpass', 3500, 6000, .7, .05); aCrk(o, t + .06, 7, .3, .2, 2000, 5000); },
+  // 강공격: 대검 내려찍기 (초저음 쿵 + 찌그러진 몸통 + 낮은 쇳소리 + 먼지)
+  heavy(t, r, v, p) { const o = aOut(t, v, p, .35), d = aDist(aGain(.55, o), 4); aTn(d, t, 'sine', 80 * r, 30, .4, 1); aTn(d, t, 'triangle', 180 * r, 70, .12, .6); aNz(o, t, .04, .5, 'highpass', 2800, 2800, .7); aMt(o, t + .01, 300 * r, .5, .06, [1, 1.5, 2.2, 3.1]); aNz(o, t + .03, .45, .3, 'lowpass', 900, 180, .8); },
   block(t, r, v, p) { const o = aOut(t, v, p, .15); aMt(o, t, 640 * r, .28, .08); aNz(o, t, .05, .24, 'highpass', 2600, 2600, .8); aTn(o, t, 'sine', 190, 120, .06, .2); },
   parry(t, r, v, p) { const o = aOut(t, v, p, .55); aMt(o, t, 1180 * r, .9, .11, [1, 2.41, 3.98, 6.2]); aFm(o, t, 2350 * r, 1.41, 2, .7, .045); aNz(o, t, .06, .32, 'highpass', 4500, 4500, .7); aTn(o, t, 'sine', 150, 70, .1, .3); },
   dodge(t, r, v, p) { aNz(aOut(t, v, p), t, .2, .15, 'bandpass', 380 * r, 1500 * r, 1.4, .05); },
   perfect(t, r, v, p) { const o = aOut(t, v, p, .5); aNz(o, t, .26, .16, 'bandpass', 300, 2100, 1.2, .05); aTn(o, t, 'sine', 440, 1320, .45, .12, .02); aTn(o, t + .05, 'sine', 880, 2640, .4, .045, .02); },
   hurt(t, r, v, p) { const o = aOut(t, v, p); aTn(o, t, 'sine', 100, 42, .2, .5); aNz(o, t, .15, .4, 'lowpass', 1000, 300, 1); aTn(aFlt('lowpass', 900, 1, o), t, 'sawtooth', 190 * r, 95 * r, .16, .12); },
   break(t, r, v, p) { const o = aOut(t, v, p, .3); aNz(o, t, .35, .33, 'highpass', 2400, 1200, .8); aMt(o, t, 330 * r, .6, .09, [1, 1.41, 2.3, 3.7]); aTn(o, t, 'sine', 115, 45, .3, .4); },
-  exec(t, r, v, p) { const o = aOut(t, v, p, .45); aTn(o, t, 'sine', 95, 28, .8, .7); aNz(o, t, .7, .5, 'lowpass', 650, 120, .9); aMt(o, t + .02, 210 * r, 1, .07, [1, 1.5, 2.2, 3.1]); aNz(o, t, .08, .28, 'highpass', 3000, 3000, .7); aDuck(.45, 1.2); },
+  // 처형: 돌 깨짐 (갈라짐 + 찌그러진 쿵 + 흩어지는 자갈)
+  exec(t, r, v, p) { const o = aOut(t, v * 1.3, p, .45); aNz(o, t, .06, .6, 'bandpass', 1300 * r, 600, 1.5); aTn(aDist(aGain(.5, o), 4), t, 'sine', 90 * r, 38, .25, 1); aNz(o, t, .3, .35, 'lowpass', 700, 150, .8); aCrk(o, t + .05, 10, .3, .22, 700, 2600); aDuck(.45, 1.2); },
   skill(t, r, v, p) { const o = aOut(t, v, p, .15); aNz(o, t, .26, .26, 'bandpass', 500 * r, 3200 * r, 1.3, .03); aTn(aFlt('lowpass', 1500, 1, o), t, 'sawtooth', 160 * r, 480 * r, .22, .1, .03); },
   ult(t, r, v, p) { const o = aOut(t, v, p, .7); aTn(o, t, 'sine', 75, 24, 1.4, .7); aNz(o, t, 1.1, .45, 'lowpass', 520, 90, .8); aFm(o, t, 196, 1.5, 3, 1.6, .05); aFm(o, t, 294, 1.5, 2, 1.6, .04); aNz(o, t, .1, .26, 'highpass', 3000, 3000, .7); aDuck(.4, 1.8); },
   charge(t, r, v, p) { const o = aOut(t, v, p, .35), f = G.p && G.p.chargeLv === 2 ? 880 : 587; aTn(o, t, 'sine', f, f * 1.01, .3, .1); aFm(o, t, f * 2, 2, 1, .3, .02); },
