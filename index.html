@@ -72,6 +72,17 @@ font:15px "Black Han Sans",sans-serif;display:grid;place-items:center;padding:0;
 #banner.on{opacity:1}
 .ov{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 60%,#2a141099,#0b090ddd);padding:20px}
 .ov.hide{display:none}
+/* 타이틀: 흐린 배경 위에 기사 그림(가장자리는 흐려지게), 가로 화면은 그림 왼쪽·메뉴 오른쪽 */
+#ov-title{background:#0b090d;overflow:hidden;place-items:center end}
+#ov-title::before{content:'';position:absolute;inset:-30px;background:url(assets/title.webp) center/cover;filter:blur(16px) brightness(.4)}
+#ov-title .tbg{position:absolute;top:0;bottom:0;left:calc(30% - 50vh);aspect-ratio:1;background:url(assets/title.webp) center/cover;
+  -webkit-mask-image:radial-gradient(circle closest-side,#000 62%,transparent 100%);mask-image:radial-gradient(circle closest-side,#000 62%,transparent 100%)}
+#ov-title .card{position:relative;width:min(440px,50%);margin-right:4%;padding:18px 10px;background:radial-gradient(ellipse at center,#0b090dcc 30%,#0b090d00 72%)}
+@media (max-aspect-ratio:1/1){
+  #ov-title{place-items:end center}
+  #ov-title .tbg{left:50%;top:6vh;bottom:auto;width:min(100vw,75vh);transform:translateX(-50%)}
+  #ov-title .card{width:min(520px,100%);margin:0 0 4vh}
+}
 #ov-fs{z-index:12}
 .card{width:min(620px,100%);max-height:100%;overflow:auto;text-align:center}
 .card h1{margin:0;font:clamp(40px,9vw,64px)/1.05 "Black Han Sans",sans-serif;color:#f6e7cb;text-shadow:0 0 30px #ff6a2b77,0 4px 0 #000}
@@ -197,6 +208,7 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
 <div id="toast" role="status"></div>
 
 <div class="ov" id="ov-title">
+  <div class="tbg"></div>
   <div class="card">
     <h1>잿빛 맹세</h1>
     <p>잿빛 투기장을 지나 맹세를 끝맺는 로그라이트</p>
