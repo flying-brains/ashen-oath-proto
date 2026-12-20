@@ -169,8 +169,8 @@ function drawGround() {
   for (const e of G.en) {
     if (e.st !== 'wind') continue;
     const A = e.atk, f = clamp(e.t / A.wind, 0, 1), col = A.par ? '255,210,63' : '255,59,74';
-    if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward') continue;   // 파고들기·껍질·무적: 바닥 표시 없음 (몸짓으로 보여 줌)
-    if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage') {
+    if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward' || A.k === 'hop') continue;   // 파고들기·껍질·무적: 바닥 표시 없음 (몸짓으로 보여 줌)
+    if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'rain') {
       ctx.strokeStyle = `rgba(190,110,255,${.4 + f * .5})`; ctx.lineWidth = .08; ctx.setLineDash([.25, .15]);
       ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(G.t * 3); ctx.beginPath(); ctx.arc(0, 0, .7 + f * .6, 0, TAU); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
       continue;
@@ -184,12 +184,16 @@ function drawGround() {
       ctx.fillStyle = `rgba(${col},.10)`; ctx.fillRect(.4, -w / 2, L, w);
       ctx.fillStyle = `rgba(${col},.35)`; ctx.fillRect(.4, -w / 2, L * f, w);
       ctx.strokeStyle = `rgba(${col},.7)`; ctx.strokeRect(.4, -w / 2, L, w);
-    } else if (A.k === 'volley') {
-      const sp = (A.spread || 0) * Math.PI / 180;
-      for (let i = 0; i < A.n; i++) {
-        ctx.save(); ctx.rotate(A.n > 1 ? (i / (A.n - 1) - .5) * sp : 0);
-        ctx.fillStyle = `rgba(${col},${.08 + f * .25})`; ctx.fillRect(.6, -.18, 7 * f, .36);
-        ctx.strokeStyle = `rgba(${col},.55)`; ctx.strokeRect(.6, -.18, 7, .36); ctx.restore();
+    } else if (A.k === 'snipe') {   // 저격: 가늘고 긴 조준선, 다 차면 발사
+      ctx.fillStyle = `rgba(${col},${.06 + f * .2})`; ctx.fillRect(.6, -.09, A.r, .18);
+      ctx.fillStyle = `rgba(${col},${.3 + f * .5})`; ctx.fillRect(.6, -.04, A.r * f, .08);
+      ctx.strokeStyle = `rgba(${col},.6)`; ctx.lineWidth = .04; ctx.strokeRect(.6, -.09, A.r, .18);
+    } else if (A.k === 'volley' || A.k === 'net') {
+      const sp = (A.spread || 0) * Math.PI / 180, n = A.n || 1, wd = A.k === 'net' ? .5 : .18;
+      for (let i = 0; i < n; i++) {
+        ctx.save(); ctx.rotate(n > 1 ? (i / (n - 1) - .5) * sp : 0);
+        ctx.fillStyle = `rgba(${col},${.08 + f * .25})`; ctx.fillRect(.6, -wd, 7 * f, wd * 2);
+        ctx.strokeStyle = `rgba(${col},.55)`; ctx.strokeRect(.6, -wd, 7, wd * 2); ctx.restore();
       }
     } else if (A.k === 'fissure' || A.k === 'cross') {   // 균열·십자 불길: 갈래마다 길쭉한 띠 (빨강 점선)
       const rays = A.k === 'cross' ? [0, 1, 2, 3].map(k => k * Math.PI / 2) : Array.from({ length: A.fan }, (_, k) => A.fan > 1 ? (k / (A.fan - 1) - .5) * .9 : 0);
@@ -838,8 +842,17 @@ function drawProjectiles() {
       ctx.globalAlpha = 1; circ(0, 0, 4.5 * k, col[0]); circ(0, 0, 2.3 * k, col[1]);
       ctx.restore(); continue;
     }
+    if (b.kind === 'net') {   // 그물: 돌며 날아오는 붉은 그물
+      ctx.save(); ctx.translate(sx, sy - 16 * k); ctx.rotate(G.t * 7); ctx.strokeStyle = b.friendly ? '#ffd23f' : '#ff5a4a'; ctx.lineWidth = 1.6 * k;
+      ctx.beginPath(); for (let j = 0; j < 6; j++) { const q = j / 6 * TAU; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(q) * 11 * k, Math.sin(q) * 7 * k); } ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, 11 * k, 7 * k, 0, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 0, 6 * k, 3.8 * k, 0, 0, TAU); ctx.stroke();
+      ctx.restore(); continue;
+    }
+    const L = b.big ? (b.big > 1 ? 1.9 : 1.4) : 1;   // 궁수장 화살: 길고 불씨 촉
     ctx.save(); ctx.translate(sx, sy - 20 * k); ctx.rotate(a);
-    ctx.fillStyle = b.friendly ? '#ffd23f' : '#d8c39a'; ctx.fillRect(-14 * k, -1 * k, 18 * k, 2 * k);
+    if (b.big && !b.friendly) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,150,60,.35)'; ctx.fillRect(-26 * k * L, -1.5 * k, 22 * k * L, 3 * k); ctx.globalCompositeOperation = 'source-over'; }
+    ctx.fillStyle = b.friendly ? '#ffd23f' : '#d8c39a'; ctx.fillRect(-14 * k * L, -1 * k, 18 * k * L, 2 * k);
+    if (b.big && !b.friendly) poly([4 * k, -3.5 * k, 11 * k, 0, 4 * k, 3.5 * k], '#ffb35a'); else
     poly([4 * k, -3 * k, 9 * k, 0, 4 * k, 3 * k], b.friendly ? '#ffd23f' : '#c0c4cc');
     if (b.friendly) { ctx.shadowColor = '#ffd23f'; ctx.shadowBlur = 10; ctx.fillRect(-14 * k, -1 * k, 18 * k, 2 * k); ctx.shadowBlur = 0; }
     ctx.restore();
@@ -1028,11 +1041,11 @@ function collectLights() {
     else if (t === 'varkus') { if (e.under) addLight(e.x, e.y, 2.2, '255,110,40', e.surf ? .8 : .4, e.surf ? .12 : 0, 0); else if (!(e.shell > 0)) addLight(e.x, e.y, 3.2, '255,120,50', e.p2 ? .75 : .35 + Math.sin(G.t * 2.2) * .12, e.p2 ? .14 : 0, .6); }   // 갈라진 틈이 숨 쉬듯
     if (e.st === 'wind') {
       const A = e.atk, f = clamp(e.t / A.wind, 0, 1);
-      if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage') { addLight(e.x, e.y, 2.6, '190,110,255', .4 + .5 * f, .15 * f, .5); continue; }
+      if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'rain') { addLight(e.x, e.y, 2.6, '190,110,255', .4 + .5 * f, .15 * f, .5); continue; }
       const col = A.par ? '255,210,63' : '255,59,74';
       if (A.k === 'leap') { addLight(e.tx, e.ty, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'toll') { addLight(e.x, e.y, 4.5, '255,200,120', .3 + .5 * f, .1 * f, 0); continue; }
-      if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward') continue;
+      if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward' || A.k === 'hop') continue;
       if (A.k === 'chain' || A.k === 'assist') { const L = A.k === 'chain' ? A.r : assistLen(e); addLight(e.x + Math.cos(e.face) * L * .5, e.y + Math.sin(e.face) * L * .5, L * .6 + 1.2, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'tail') { addLight(e.x - Math.cos(e.face) * A.r * .45, e.y - Math.sin(e.face) * A.r * .45, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'breath') { addLight(e.x + Math.cos(e.face) * .8, e.y + Math.sin(e.face) * .8, 2 + f * 1.5, '255,140,50', .4 + .6 * f, .2 * f, .5); }

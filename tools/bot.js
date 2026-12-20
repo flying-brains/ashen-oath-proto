@@ -1,4 +1,5 @@
 // 자동 플레이 봇: 보스전 난이도 측정용
+const SHOTS = new Set(['volley', 'snipe', 'net', 'rain', 'hop']);
 window.BOT = function (W, opt = {}) {
   const maxT = opt.maxT || 150, skill = opt.skill ?? 1;   // skill: 1 = 숙련(반응 오차 작음), 0.5 = 보통
   newGame(); beginAct(opt.act || 0); G.run = null; G.dev = { god: true }; G.tut = null; paused = true; G.mode = 'play';
@@ -29,6 +30,7 @@ window.BOT = function (W, opt = {}) {
         const when = e._bp.when;
         const near = inArea(e, A, p, .6) || (A.k === 'line' && dist(e, p) < A.r + 1);
         if (!near || left > when || left < 0) continue;
+        if (SHOTS.has(A.k)) { e._bp.when = -9; continue; }   // 쏘는 공격은 5)에서 날아오는 투사체로 대응
         if (A.par && !A.proj && A.k !== 'toll' && A.k !== 'leap') { stop(); if (parryWindow()) { pressDodge(); log.parries++; busy = true; } }
         else if (A.k !== 'toll' && A.k !== 'summon') { if (dodgeAway(angTo(e, p) + (Math.random() - .5))) busy = true; }
         e._bp.when = -9;
@@ -54,7 +56,20 @@ window.BOT = function (W, opt = {}) {
         if (left > .3 + R() * .1) { setMove(angTo(h, p)); busy = true; }
         else if (!h._bd) { h._bd = 1; if (dodgeAway(angTo(h, p))) busy = true; }
       }
-      // 4) 공격
+      // 4) 날아오는 투사체: 노랑은 닿기 직전 패링, 빨강은 옆으로 구름
+      if (!busy) for (const b of G.proj) {
+        if (b.friendly || b.checked || (b.grp && b.grp.hit) || b._bb) continue;
+        const rx = p.x - b.x, ry = p.y - b.y, sp = Math.hypot(b.vx, b.vy), along = (rx * b.vx + ry * b.vy) / sp;
+        if (along < 0) continue;
+        const side = Math.abs(rx * b.vy - ry * b.vx) / sp; if (side > .75) continue;
+        const tt = along / sp; if (b._bw === undefined) b._bw = .1 + R() * .07;
+        if (tt > b._bw + .02 || tt > b.life) continue;
+        b._bb = 1;
+        if (b.par && Math.random() < .55 + skill * .4) { stop(); if (parryWindow()) { pressDodge(); log.parries++; busy = true; break; } }
+        const a = Math.atan2(b.vy, b.vx) + (rx * b.vy - ry * b.vx > 0 ? -1 : 1) * Math.PI / 2;
+        if (dodgeAway(a)) { busy = true; break; }
+      }
+      // 5) 공격
       if (!busy && boss) {
         const d = dist(p, boss);
         if (boss.st === 'broken' && d < 2.5) { stop(); pressAttack(); releaseAttack(); }

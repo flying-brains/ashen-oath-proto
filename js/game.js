@@ -83,6 +83,23 @@ const ETYPES = {
           { k: 'blink', wind: .4, cd: .3, near: 3.2 },
           { k: 'cage', n: 12, r: 2.6, gap: 2, wind: .8, delay: .95, dmg: 28, par: 0, cd: 2.6, w: 1.1, after: 1 },
           { k: 'summon', sum: ['ghoul', 'hound'], wind: 1.0, cd: 3, w: .6, max: 4 }] } },
+  // 잿불 궁수장: 거리를 벌리고 쏘는 원거리 보스. 부채꼴 화살, 길게 겨누는 저격(노랑), 발밑에 쏟아지는 화살비, 맞으면 묶이는 그물(빨강),
+  // 붙으면 뒤로 뛰며 덫을 깔고, 가까이서는 발차기(노랑). 2페이즈는 불화살: 화살비가 불 장판을 남기고 저격이 두 번
+  hunter: { name: '잿불 궁수장 하르벤', boss: 1, elite: 1, scale: 1.75, hp: 1800, brk: 330, spd: 2.7, r: .7, role: 'b', ranged: 1,
+    atk: [{ k: 'volley', n: 3, spread: 26, speed: 12, wind: .7, dmg: 16, par: 1, cd: 1.4, w: 2, arrow: 1 },
+          { k: 'snipe', r: 14, speed: 24, wind: 1.25, dmg: 30, par: 1, cd: 2.2, w: 1.2 },
+          { k: 'rain', n: 5, r: 1.35, delay: 1.0, wind: .8, dmg: 22, par: 0, cd: 2.6, w: 1.2 },
+          { k: 'net', speed: 9, wind: .75, dmg: 10, par: 0, cd: 3, w: .8, trap: 1.0 },
+          { k: 'hop', wind: .3, cd: .5, near: 2.8, dmg: 20 },
+          { k: 'cone', r: 2, arc: 100, wind: .5, dmg: 18, par: 1, cd: 1.2, w: 0, kick: 1 }],
+    p2: { at: .5, msg: '불화살', spd: 1.15, rec: .35, atk: [
+          { k: 'volley', n: 5, spread: 44, speed: 13, wind: .65, dmg: 17, par: 1, cd: 1.3, w: 2, arrow: 1 },
+          { k: 'snipe', r: 14, speed: 26, wind: 1.1, dmg: 30, par: 1, cd: 2.2, w: 1.3, combo: 2 },
+          { k: 'rain', n: 7, r: 1.35, delay: .95, wind: .75, dmg: 24, par: 0, cd: 2.4, w: 1.3, burn: 3.5 },
+          { k: 'net', speed: 10, wind: .7, dmg: 12, par: 0, cd: 2.6, w: .9, trap: 1.2 },
+          { k: 'hop', wind: .28, cd: .4, near: 3, dmg: 24, burn: 3 },
+          { k: 'cone', r: 2, arc: 100, wind: .45, dmg: 20, par: 1, cd: 1.1, w: 0, kick: 1 },
+          { k: 'summon', sum: ['archer', 'hound'], wind: 1.0, cd: 3, w: .5, max: 3 }] } },
   // 꺼진 화로의 짐승: 땅속으로 숨어 그림자로 쫓아와 솟구침, 꼬리 휩쓸기, 화로 숨결, 불기둥(남는 불 장판), 식은 껍질(피해 감소)
   varkus: { name: '꺼진 화로의 짐승 바르쿠스', boss: 1, elite: 1, scale: 2.0, hp: 2300, brk: 420, spd: 2.6, r: 1.0, role: 'b',
     atk: [{ k: 'cone', r: 2.6, arc: 120, wind: .65, dmg: 20, par: 1, cd: 1.6, combo: 2, w: 2, rmax: 2.4, fin: { k: 'circle', r: 2.9, wind: .8, dmg: 28, par: 0 } },
@@ -161,6 +178,7 @@ const ACTS = [
       { g: [['witch']], boss: 'witch', sub: '가까이 가면 순간이동합니다' },
     ],
     alt: [{ g: [['varkus']], boss: 'varkus', sub: '그림자가 멈추면 곧 솟구칩니다' },
+          { g: [['hunter'], ['skel', 'skel', 'shield'], ['hound', 'hound', 'skel']], boss: 'hunter', sub: '거리를 좁히면 뒤로 물러나며 덫을 깝니다' },
           { g: [['kail', 'sera']], boss: 'kail', title: '맹세의 두 증인 카일 & 세라', sub: '둘을 함께 쓰러뜨려야 끝납니다' }] },
   { sub: '3막', name: '맹세의 첨탑', theme: 2, hp: 1.8, dmg: 1.4, cd: .85, env: 'shard',
     story: '첨탑을 오른다. 맹세를 깬 자에게 무릎 꿇은 자들이 계단마다 길을 막는다. 하늘에서는 식은 빛의 파편이 떨어진다.',
@@ -844,8 +862,10 @@ function pickAtk(e, d) {
 function bossThink(e, d, a, dt) {
   const T = e.T, rush = (e.rush = (e.rush || 0) - dt) > 0, sp = T.spd * (e.spdMul || 1) * (rush ? 1.9 : 1);
   e.bcd = (e.bcd || 0) - dt; e.sumCd = (e.sumCd || 0) - dt;
-  const bl = e.atks.find(A => A.k === 'blink');
-  if (bl && d < bl.near && e.bcd <= 0) { e.bcd = 4.5; e.next = null; startWind(e, bl); return; }
+  const bl = e.atks.find(A => A.k === 'blink' || A.k === 'hop');
+  if (bl && d < bl.near && e.bcd <= 0 && e.cd <= .3) { e.bcd = bl.k === 'hop' ? 3.5 : 4.5; e.next = null; startWind(e, bl); return; }
+  const kick = e.atks.find(A => A.kick);
+  if (kick && d < 2.2 && e.cd <= 0) { e.next = null; startWind(e, kick); return; }   // 궁수장: 붙어 있고 뒤로 뛸 수 없으면 발차기
   if (!e.next) { e.next = pickAtk(e, d); e.held = 0; }
   const A = e.next, ready = e.cd <= 0; e.held += dt;
   if (T.ranged) {
@@ -864,6 +884,7 @@ function updateEnemy(e, dt) {
   e.t += dt; e.flash = Math.max(0, e.flash - dt);
   e.x += e.kx * dt; e.y += e.ky * dt; const dec = Math.pow(.0008, dt); e.kx *= dec; e.ky *= dec;
   if (e.cd > 0) e.cd -= dt;
+  if (e.hop) { const H = e.hop; H.t += dt; const k = Math.min(1, H.t / H.dur); e.x = lerp(H.x0, H.x1, k); e.y = lerp(H.y0, H.y1, k); e.z = Math.sin(Math.PI * k) * .9; if (k >= 1) { e.hop = null; e.z = 0; burst(e.x, e.y, 10, '#8d8392', 3, 3); } }
   if (e.mark > 0) e.mark -= dt;
   if (e.shell > 0) e.shell -= dt;
   if (e.ward > 0 && (e.ward -= dt) <= 0) { e.spdMul = e.wardSpd || e.spdMul; addText(e.x, e.y, '맹세가 흔들림', '#c8c4be'); }
@@ -906,13 +927,13 @@ function updateEnemy(e, dt) {
       return;
     }
     case 'wind': {
-      const A = e.atk, track = A.proj || A.k === 'volley' ? .7 : .5;
+      const A = e.atk, track = A.k === 'snipe' ? .82 : A.proj || A.k === 'volley' || A.k === 'net' ? .7 : .5;
       if (A.k === 'leap') {
         const f = e.t / A.wind;
         if (f < .5) { e.tx = clamp(p.x, -ARENA + .5, ARENA - .5); e.ty = clamp(p.y, -ARENA + .5, ARENA - .5); turn(e, angTo(e, { x: e.tx, y: e.ty }), 8, dt); }
         if (f >= .55) { const k = Math.min(1, dt * 14); e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; e.z = Math.sin(Math.PI * clamp((f - .55) / .45, 0, 1)); }
       } else if (A.k === 'tail') turn(e, a + Math.PI, 5, dt);
-      else if (e.t < A.wind * track && A.k !== 'ring' && A.k !== 'toll' && A.k !== 'burrow') turn(e, a, A.proj || A.k === 'volley' ? 5 : 3.5, dt);
+      else if (e.t < A.wind * track && A.k !== 'ring' && A.k !== 'toll' && A.k !== 'burrow') turn(e, a, A.proj || A.k === 'volley' || A.k === 'snipe' || A.k === 'net' ? 5 : 3.5, dt);
       if (e.t >= A.wind) {
         e.z = 0; strike(e, A); if (T.role === 'tut') tutStruck(e, A);
         if (e.st !== 'wind') return;                    // 반격·자폭 등으로 상태가 바뀐 경우
@@ -977,8 +998,30 @@ function strike(e, A) {
   switch (A.k) {
     case 'volley': {
       const sp = (A.spread || 0) * Math.PI / 180;
-      for (let i = 0; i < A.n; i++) shoot(e, e.face + (A.n > 1 ? (i / (A.n - 1) - .5) * sp : 0), A.speed, dmg, A.par, 'fire');
-      sfx('fire', e); return;
+      const grp = A.arrow ? { hit: false } : null;   // 궁수장 부채꼴: 한 번 맞으면 같은 묶음의 나머지는 지나감
+      for (let i = 0; i < A.n; i++) { shoot(e, e.face + (A.n > 1 ? (i / (A.n - 1) - .5) * sp : 0), A.speed, dmg, A.par, A.arrow ? 'arrow' : 'fire'); if (A.arrow) { const b = G.proj[G.proj.length - 1]; b.big = 1; b.life = 1.3; b.grp = grp; } }
+      sfx(A.arrow ? 'arrow' : 'fire', e, A.arrow ? 1.3 : 1); return;
+    }
+    case 'snipe': {    // 궁수장 저격: 아주 빠른 한 발 (노랑: 패링하면 되받아 쏨)
+      shoot(e, e.face, A.speed, dmg, 1, 'arrow'); const b = G.proj[G.proj.length - 1]; b.big = 2; b.life = A.r / A.speed;
+      addLightFx(e.x + Math.cos(e.face) * .8, e.y + Math.sin(e.face) * .8, 2.5, '255,200,120', .9, .2); sfx('arrow', e, 1.8); shake(2); return;
+    }
+    case 'net': {      // 궁수장 그물: 느린 빨간 투사체, 맞으면 잠깐 묶임
+      shoot(e, e.face, A.speed, dmg, 0, 'net'); const b = G.proj[G.proj.length - 1]; b.trap = A.trap; b.life = 1.4; sfx('chain', e, .8); return;
+    }
+    case 'rain': {     // 궁수장 화살비: 내 발밑과 둘레에 차례로 떨어지는 원 (2페이즈는 불 장판이 남음)
+      for (let i = 0; i < A.n; i++) {
+        const a = i ? (i / (A.n - 1)) * TAU + rand(-.3, .3) : 0, r = i ? rand(1.8, 3.4) : rand(0, .6);
+        addHazard(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, A.r, A.delay + i * .09, dmg, 'rain', e).burn = A.burn || 0;
+      }
+      sfx('arrow', e, .7); sfx('cast', e, 1.2); return;
+    }
+    case 'hop': {      // 궁수장 물러서기: 내 반대쪽으로 크게 뛰고, 떠난 자리에 덫(곧 터짐)
+      const away = angTo(p, e); let tx, ty, tries = 0;
+      do { const a = away + rand(-.6, .6) + (tries > 10 ? rand(-1.5, 1.5) : 0), r = rand(5, 6.5); tx = e.x + Math.cos(a) * r; ty = e.y + Math.sin(a) * r; } while ((Math.abs(tx) > ARENA - 1.2 || Math.abs(ty) > ARENA - 1.2) && ++tries < 30);
+      addHazard(e.x, e.y, 1.6, .75, dmg, 'rain', e).burn = A.burn || 0;
+      e.hop = { x0: e.x, y0: e.y, x1: clamp(tx, -ARENA + 1, ARENA - 1), y1: clamp(ty, -ARENA + 1, ARENA - 1), t: 0, dur: .45 };
+      burst(e.x, e.y, 16, '#8d8392', 3, 4); sfx('leap', e, 1.2); return;
     }
     case 'ring': fireRing(e, A.n, A.speed, dmg, A.par); addLightFx(e.x, e.y, 4, '255,120,60', .8, .4); return;
     case 'mark': {
@@ -1120,10 +1163,12 @@ function updateProj(dt) {
         dealDamage(e, b.dmg, b.brk ?? 20, { kb: b.pierce ? 1.5 : 3, mom: 0, nocrit: 1 });
         if (b.pierce) b.hit.add(e); else { b.life = 0; break; }
       }
-    } else if (!b.checked && dist(b, p) < (b.kind === 'fire' ? .6 : .55)) {
+    } else if (!b.checked && !(b.grp && b.grp.hit) && dist(b, p) < (b.kind === 'fire' ? .6 : b.kind === 'net' ? .75 : .55)) {
       b.checked = true;
       const r = resolvePlayerHit(b, b.dmg, b.par, b);
+      if (r === 'hit' && b.trap) trapPlayer(b.src, b.trap, b.dmg * 2);
       if (r === 'hit' || r === 'counter') b.life = 0;
+      if (r === 'hit' && b.grp) b.grp.hit = true;
     }
   }
   G.proj = G.proj.filter(b => b.life > 0);
@@ -1140,7 +1185,7 @@ function updateZones(dt) {
 // 바닥 위험 지대: 표식이 차오르면 터짐 (언제나 빨강 = 패링 불가)
 // src: 보스가 깐 표식이면 그 보스 편(적)은 다치지 않고, 표식마다 예고음을 내지 않음
 function addHazard(x, y, r, delay, dmg, kind, src) { if (kind !== 'curse' && !src) sfx('hzw_' + kind, { x, y }); const h = { x: clamp(x, -ARENA + .3, ARENA - .3), y: clamp(y, -ARENA + .3, ARENA - .3), r, t: 0, wind: delay, dmg, kind, done: false, src, show: 0 }; G.hz.push(h); return h; }
-const HZ_COL = { lance: '#ffe7a0', curse: '#c77dff', lava: '#ff7a3a', shard: '#bfe0ff', echo: '#ffd9a0', wave: '#ffd9a0' };
+const HZ_COL = { rain: '#ffb35a', lance: '#ffe7a0', curse: '#c77dff', lava: '#ff7a3a', shard: '#bfe0ff', echo: '#ffd9a0', wave: '#ffd9a0' };
 function inHz(h, p) {
   const d = dist(h, p);
   if (!h.arc || h.arc >= 360) return d < h.r + .3;

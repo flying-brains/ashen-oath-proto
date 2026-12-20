@@ -6,7 +6,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 EB = os.path.join(HERE, 'build', 'enemies'); OUT = os.path.join(ROOT, 'assets')
-TYPES = ['skel', 'shield', 'archer', 'brute', 'hound', 'ghoul', 'caster', 'knight', 'witch', 'oath', 'orden', 'varkus', 'kail', 'sera']
+TYPES = ['skel', 'shield', 'archer', 'brute', 'hound', 'ghoul', 'caster', 'knight', 'witch', 'oath', 'orden', 'varkus', 'kail', 'sera', 'hunter']
 S, SH, PAD, Q = 2048, 2112, 2, int(sys.argv[1]) if len(sys.argv) > 1 else 90
 
 frames, meta = [], {'sheets': [], 'types': {}}
