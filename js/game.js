@@ -43,6 +43,10 @@ const ETYPES = {
   knight: { name: '잿빛 기사', hp: 260, brk: 130, spd: 2.5, r: .6, role: 'm', elite: 1, guard: 1, scale: 1.3,
     atk: [{ k: 'cone', r: 2.1, arc: 100, wind: .55, dmg: 19, par: 1, cd: 2.0, combo: 3, fin: { k: 'circle', r: 2.4, wind: .8, dmg: 28, par: 0 } },
           { k: 'line', r: 5, wind: .9, dmg: 28, par: 0, cd: 2.6 }] },
+  // 수련장 전용: 수련 기사 (tutorial.js가 움직임·공격을 정함, 쓰러지지 않음)
+  tdummy: { name: '수련 기사', draw: 'knight', tut: 1, hp: 6000, brk: 400, spd: 2.2, r: .6, role: 'tut', scale: 1.3,
+    atk: [{ k: 'cone', r: 2.4, arc: 110, wind: .95, dmg: 8, par: 1, cd: 2.0 },
+          { k: 'cone', r: 2.6, arc: 140, wind: 1.1, dmg: 10, par: 0, cd: 2.2 }] },
   // ---------- 보스 ----------
   warlord: { name: '광전사 대장 고르반', draw: 'brute', boss: 1, elite: 1, scale: 1.9, hp: 1700, brk: 360, spd: 2.5, r: .85, role: 'b',
     atk: [{ k: 'circle', r: 3, wind: 1.1, dmg: 36, par: 0, cd: 2.0, w: 1, rmax: 2.6 },
@@ -309,6 +313,7 @@ function autoFace(range) {
 }
 function startLight(force) {
   const p = G.p, idx = force ?? (p.comboWin > 0 || p.st === 'atk' ? (p.combo + 1) % 4 : 0);
+  if (idx === 3 && G.tut) tutEv('combo');
   p.combo = idx; p.st = 'atk'; p.t = 0; p.hit = P_HITS[idx]; p.hitDone = false; p.queued = false; p.comboWin = 0;
   autoFace(3.2); sfx('swing');
 }
@@ -326,7 +331,7 @@ function pressAttack() {
 function releaseAttack() {
   const p = G.p; p.holdT = -1;
   if (p.st === 'charge') {
-    if (p.chargeLv >= 1) { p.st = 'heavy'; p.t = 0; p.hit = HEAVY[p.chargeLv]; p.hitDone = false; p.sarmor = p.chargeLv === 2; autoFace(3.6); sfx('swing'); }
+    if (p.chargeLv >= 1) { if (G.tut) tutEv('charge'); p.st = 'heavy'; p.t = 0; p.hit = HEAVY[p.chargeLv]; p.hitDone = false; p.sarmor = p.chargeLv === 2; autoFace(3.6); sfx('swing'); }
     else p.st = 'idle';
     p.chargeLv = 0;
   }
@@ -374,7 +379,7 @@ function useSkill(i, aim) {
   const free = i === 0 && p.rewin > 0;   // 이어 찢기: 기세·대기 없이 한 번 더
   if (!free && (p.cd[i] > 0 || p.mom < S.cost - .01)) { buzz(8); return; }
   if (free) p.rewin = 0; else { p.mom -= S.cost * (pk('oath_mom') ? 2 / 3 : 1); p.cd[i] = skillCd(i); }
-  p.holdT = -1; p.chargeLv = 0; p.st = 'skill'; p.t = 0; sfx('skill');
+  p.holdT = -1; p.chargeLv = 0; p.st = 'skill'; p.t = 0; sfx('skill'); if (G.tut) tutEv('s' + i);
   if (i === 0 && pk('f_shadow')) shadowStep(aim, !free);
   else if (i === 1 && pk('f_vortex')) {
     autoFace(8); const big = pk('whirl') > 0, c = Math.cos(p.face), s = Math.sin(p.face);
@@ -430,6 +435,7 @@ function vortexTick(z, dt) {
 }
 function useUlt() {
   const p = G.p; if (p.mom < 100 || !canAct()) { if (p.mom < 100) buzz(8); return; }
+  if (G.tut) tutEv('ult');
   p.mom = 0; p.awaken = 8 + 3 * pk('awk'); p.st = 'skill'; p.t = 0; p.iframe = 1.0; p.holdT = -1; p.chargeLv = 0;
   p.skill = { k: 'ult', dur: .9, rec: .15, done: false }; autoFace(5); sfx('skill'); addText(p.x, p.y, '각성', '#ffd23f', true);
 }
@@ -570,7 +576,7 @@ function updatePlayer(dt) {
           addFx({ k: 'ring', x: e.x, y: e.y, r0: .5, r1: 3.2, dur: .35, col: '#ff7a3a' }); burst(e.x, e.y, 30, '#ff7a3a', 7, 6); decal(e.x, e.y, 'scorch', 2.6);
         }
         if (e.st !== 'dead' && e.st !== 'roar') { e.st = 'stagger'; e.stun = 1; e.t = 0; e.brk = e.maxBrk; }
-        p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (pk('oath_exec') ? .23 : .08)); gainMom(30); G.stats.exec++;
+        p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (pk('oath_exec') ? .23 : .08)); gainMom(30); G.stats.exec++; if (G.tut) tutEv('exec');
         if (pk('oath_exec')) p.awaken = Math.max(p.awaken, 4);
         shake(8); buzz([40, 30, 70]); sfx('exec'); burst(e.x, e.y, 30, '#ffb35a', 6, 7);
         addFx({ k: 'ring', x: e.x, y: e.y, r0: .3, r1: 3, dur: .4, col: '#ffd23f' }); addText(e.x, e.y, '처형', '#ffd23f', true);
@@ -637,7 +643,7 @@ function hurtPlayer(dmg, src) {
   const p = G.p; if (p.st === 'dead') return;
   if (pk('thorn')) for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(e, p) < 2.6) dealDamage(e, 18 * pk('thorn'), 12, { kb: 4, mom: 0, nocrit: 1, thorn: 1 });
   p.hp -= dmg; G.stats.dmgTaken += dmg;
-  if (G.dev && G.dev.god && p.hp <= 0) p.hp = p.maxHp;   // 개발자 테스트: 무적이면 쓰러지는 대신 다시 채움
+  if (((G.dev && G.dev.god) || G.tut) && p.hp <= 0) p.hp = p.maxHp;   // 개발자 테스트: 무적이면 쓰러지는 대신 다시 채움
   if (p.hp <= 0 && p.lastOath) { p.lastOath = false; p.hp = 1; p.iframe = 2; G.slowT = .6; addText(p.x, p.y, '마지막 맹세', '#ffd23f', true); addLightFx(p.x, p.y, 6, '255,210,63', 1, .8); sfx('perfect'); } p.mom = Math.max(0, p.mom - 5); p.flash = .25; G.hurtFlash = .35; p.iframe = Math.max(p.iframe, .45);
   G.stats.combo = 0; addNum(p.x, p.y, dmg, 'hurt'); hbuzz(45); sfx('hurt'); shake(4);
   if (!p.sarmor && p.st !== 'skill') { p.st = 'hurt'; p.t = 0; p.holdT = -1; p.chargeLv = 0; const a = angTo(src, p); p.kx = Math.cos(a) * 6; p.ky = Math.sin(a) * 6; }
@@ -659,6 +665,7 @@ function resolvePlayerHit(src, dmg, par, proj) {
 }
 function parrySuccess(e, proj) {
   const p = G.p;
+  if (G.tut) tutEv('parry');
   if (proj) { proj.vx *= -1.4; proj.vy *= -1.4; proj.friendly = true; proj.life = 1.2; proj.dmg = Math.max(24, proj.dmg * 1.4) * (pk('reflect') ? 2 : 1); if (pk('reflect')) { proj.pierce = true; proj.hit = new Set(); } }
   else {
     dealDamage(e, 8, 40, { mom: 0, nocrit: 1 });
@@ -687,6 +694,7 @@ function parrySuccess(e, proj) {
   hitstop(.15); shake(3); buzz([20, 30, 40]); sfx('parry');
 }
 function counter(src) {
+  if (G.tut) tutEv('counter');
   const p = G.p; p.skill = { k: 'counter', dur: .45, rec: 0 }; p.t = 0; p.iframe = .5;
   const tgt = src && src.T && dist(p, src) < 3.5 ? src : nearest(p, 3.5);
   if (tgt) { p.face = angTo(p, tgt); dealDamage(tgt, pk('stance') ? 64 : 40, 45, { kb: 6, heavy: 1, stun: 1, mom: 0, nocrit: 1 }); }
@@ -900,7 +908,7 @@ function updateEnemy(e, dt) {
       } else if (A.k === 'tail') turn(e, a + Math.PI, 5, dt);
       else if (e.t < A.wind * track && A.k !== 'ring' && A.k !== 'toll' && A.k !== 'burrow') turn(e, a, A.proj || A.k === 'volley' ? 5 : 3.5, dt);
       if (e.t >= A.wind) {
-        e.z = 0; strike(e, A);
+        e.z = 0; strike(e, A); if (T.role === 'tut') tutStruck(e, A);
         if (e.st !== 'wind') return;                    // 반격·자폭 등으로 상태가 바뀐 경우
         if (--e.combo > 0) {                            // 연속 공격: 준비 시간을 줄여 다시
           if (e.combo === 1 && A.fin) { e.atk = A.fin; e.t = 0; } else e.t = A.wind * .3;
@@ -919,6 +927,7 @@ function updateEnemy(e, dt) {
   if (p.st === 'dead') { emove(e, a + Math.PI, .5, dt); return; }
   turn(e, a, 6, dt);
   if (T.role === 'b') { bossThink(e, d, a, dt); return; }
+  if (T.role === 'tut') { tutThink(e, d, a, dt); return; }
   if (T.role === 'm') {
     let A = T.atk[0];
     if (T.atk.length > 1) A = d < 2.6 && (e.pick ?? (e.pick = Math.random())) < .45 ? T.atk[0] : T.atk[1];
@@ -1153,7 +1162,7 @@ function addBurn(x, y, r, life, src, k = 1) {
 }
 function burnPlayer(dmg, src) {
   const p = G.p; p.burnCd = .5;
-  if (p.hp - dmg <= 0 || (G.dev && G.dev.god)) { hurtPlayer(dmg, src); return; }
+  if (p.hp - dmg <= 0 || (G.dev && G.dev.god) || G.tut) { hurtPlayer(dmg, src); return; }
   p.hp -= dmg; G.stats.dmgTaken += dmg; addNum(p.x, p.y, dmg, 'hurt'); p.flash = .15; G.hurtFlash = Math.max(G.hurtFlash || 0, .15); hbuzz(15); sfx('fire', p, .7);
 }
 function updateHazards(dt) {
@@ -1181,7 +1190,7 @@ function updateHazards(dt) {
 // 막마다 다른 환경 위험
 function updateEnv(dt) {
   const env = ACTS[G.act].env, p = G.p;
-  if (!env || p.st === 'dead' || !G.en.some(e => e.st !== 'dead' && e.st !== 'spawn')) return;
+  if (!env || G.tut || p.st === 'dead' || !G.en.some(e => e.st !== 'dead' && e.st !== 'spawn')) return;
   if ((G.envT -= dt) > 0) return;
   const dm = ACTS[G.act].dmg;
   if (env === 'lava') {
@@ -1250,6 +1259,7 @@ function step(dt) {
   updatePlayer(dt);
   for (const e of G.en) updateEnemy(e, dt);
   G.en = G.en.filter(e => !e.remove);
+  if (G.tut) tutTick(dt);
   updateProj(dt); updateZones(dt); updateHazards(dt); updateEnv(dt); separate(); updateWaves(dt);
   for (const f of G.fx) f.t += dt; G.fx = G.fx.filter(f => f.t < f.dur);
   for (const n of G.nums) n.t += dt; G.nums = G.nums.filter(n => n.t < .9);

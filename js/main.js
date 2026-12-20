@@ -46,7 +46,7 @@ function hud() {
   setv('momf', 's', (p.mom / 100).toFixed(3), (el, v) => el.style.transform = `scaleX(${v})`);
   setv('mom', 'f', p.mom >= 100, (el, v) => el.classList.toggle('full', v));
   const left = waveLeft(), A = ACTS[G.act], W = G.W || {}, col = G.run && G.run.pos && G.run.pos !== 'B' ? +G.run.pos.split('-')[0] + 1 : 0;
-  setv('wave', 't', `${G.act}|${G.run && G.run.pos}|${W.elite}|${left}|${!!G.dev}`, el => { el.textContent = `${G.dev ? '테스트 · ' : ''}${A.sub} · ${W.boss ? '보스' : `${W.elite ? '정예' : '전투'}${col ? ` ${col} / 6` : ''}`}`; const s = document.createElement('small'); s.textContent = left ? `남은 적 ${left}` : '정리 완료'; el.appendChild(s); });
+  setv('wave', 't', `${G.act}|${G.run && G.run.pos}|${W.elite}|${left}|${!!G.dev}|${!!G.tut}`, el => { if (G.tut) { el.textContent = '수련장'; return; } el.textContent = `${G.dev ? '테스트 · ' : ''}${A.sub} · ${W.boss ? '보스' : `${W.elite ? '정예' : '전투'}${col ? ` ${col} / 6` : ''}`}`; const s = document.createElement('small'); s.textContent = left ? `남은 적 ${left}` : '정리 완료'; el.appendChild(s); });
   const bosses = G.en.filter(e => e.T.boss && e.st !== 'dead');   // 쌍둥이는 체력바 둘
   [['boss', ''], ['boss2', '2']].forEach(([id, n], i) => {
     const boss = bosses[i]; setv(id, 'on', !!boss, (el, v) => el.classList.toggle('hide', !v));
@@ -114,18 +114,18 @@ function frame(ts) {
 }
 
 // ---------- 메뉴·진행 (로그라이트: 막 이야기 → 지도 → 칸 → 보상 → 지도 … → 보스 → 다음 막) ----------
-const OVS = ['ov-title', 'ov-pause', 'ov-end', 'ov-perk', 'ov-story', 'ov-map', 'ov-choice', 'ov-dev'];
+const OVS = ['ov-title', 'ov-pause', 'ov-end', 'ov-perk', 'ov-story', 'ov-map', 'ov-choice', 'ov-dev', 'ov-tut', 'ov-codex'];
 const hideOv = () => { for (const id of OVS) $(id).classList.add('hide'); };
 function fmtTime(s) { s = Math.round(s); return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`; }
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
 // 새 판: 1막 이야기부터
 function play() {
-  audioInit(); clearRun(); newGame(); G.run = newRunState(); cam.x = cam.y = 0; paused = false; hideOv(); openStory(0);
+  audioInit(); clearRun(); G.tut = null; clearTutUi(); newGame(); G.run = newRunState(); cam.x = cam.y = 0; paused = false; hideOv(); openStory(0);
 }
 function continueRun() {
   const sv = loadRun(); if (!sv) { play(); return; }
-  audioInit(); newGame(sv); G.run = Object.assign(newRunState(), sv); delete G.run.perks; cam.x = cam.y = 0; paused = false; hideOv();
+  audioInit(); G.tut = null; clearTutUi(); newGame(sv); G.run = Object.assign(newRunState(), sv); delete G.run.perks; cam.x = cam.y = 0; paused = false; hideOv();
   if (sv.inNode) enterNode(runMap().all[sv.inNode] || null, true); else openMap();
 }
 let storyAct = 0;
@@ -188,7 +188,7 @@ function nodeDone() {
 // ---------- 개발자 테스트: 고른 적과 바로 싸움 (판·저장과 무관) ----------
 const DEV = { t: 'brute', n: 1, act: 0, god: false, perks: {} };
 function devOpen() {
-  G.dev = null; G.run = null; paused = false; hideOv(); G.mode = 'dev';
+  G.dev = null; G.run = null; G.tut = null; clearTutUi(); paused = false; hideOv(); G.mode = 'dev';
   G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide'); $('boss2').classList.add('hide');
   const chips = (id, items, key) => {
     const box = $(id); box.textContent = '';
@@ -197,7 +197,7 @@ function devOpen() {
       b.addEventListener('click', () => { DEV[key] = v; sfx('ui'); devOpen(); }); box.appendChild(b);
     }
   };
-  chips('devE', Object.keys(ETYPES).map(k => [k, ETYPES[k].name, ETYPES[k].boss ? 'boss' : '']), 't');
+  chips('devE', Object.keys(ETYPES).filter(k => !ETYPES[k].tut).map(k => [k, ETYPES[k].name, ETYPES[k].boss ? 'boss' : '']), 't');
   chips('devN', [1, 2, 3, 5].map(n => [n, '×' + n]), 'n');
   chips('devA', ACTS.map((A, i) => [i, A.sub]), 'act');
   const pb = $('devP'); pb.textContent = '';   // 각인: 누를 때마다 단계 +1, 최대에서 한 번 더 누르면 해제
@@ -219,12 +219,17 @@ function devFight() {
   if (T.twin) { const k = T.twin === 'sera' ? 'kail' : 'sera'; startWave({ g: [['kail', 'sera']], boss: k, bk, title: '맹세의 두 증인 카일 & 세라', sub: `테스트${bkTxt}${DEV.god ? ' · 무적' : ''}` }); return; }   // 쌍둥이는 언제나 둘 다
   startWave({ g: [Array(n).fill(DEV.t)], boss: T.boss ? DEV.t : undefined, bk, elite: !!T.elite, sub: `테스트 · ${T.name}${n > 1 ? ' ×' + n : ''}${bkTxt}${DEV.god ? ' · 무적' : ''}` });
 }
-function devExit() {
-  G.dev = null; G.run = null; hideOv(); newGame(); G.mode = 'title'; refreshTitle(); $('ov-title').classList.remove('hide');
+function devExit() { goTitle(); }
+// 초기화면으로: 판은 칸마다 저장되므로 '이어하기'로 돌아올 수 있음 (전투 중이었다면 그 전투를 처음부터)
+function goTitle() {
+  paused = false; G.dev = null; G.run = null; G.tut = null; clearTutUi(); hideOv(); newGame(); G.mode = 'title';
+  $('boss').classList.add('hide'); $('boss2').classList.add('hide'); $('banner').classList.remove('on'); bannerT = 0;
+  refreshTitle(); $('ov-title').classList.remove('hide');
 }
 
 // ---------- 전투 보상 ----------
 function waveDone() {
+  if (G.tut) return;
   if (G.dev) { devOpen(); return; }
   const R = G.run, k = R.reward || 'fight', W = curWave();
   if (k === 'boss') {
@@ -260,6 +265,30 @@ function openPerks(done, sub, list, rare) {
   $('ov-perk').classList.remove('hide');
   setTimeout(() => box.classList.remove('wait'), 600);   // 연타하던 손가락이 바로 고르지 않게
 }
+// 각인 확인: 계열마다 모은 수·맹세 상태·가진 각인의 효과
+let cdxBack = null;
+function openCodex(back) {
+  cdxBack = back; $(back).classList.add('hide');
+  const box = $('cdxC'); box.textContent = '';
+  const own = P => pk(P.id) > 0, lvTxt = P => P.max > 1 ? ` ${pk(P.id)}/${P.max}단계` : '';
+  const item = (P, col) => { const d = el('div', 'ci'); const n = el('b', null, P.name + lvTxt(P)); if (col) n.style.color = col; d.append(n, el('span', null, P.desc)); return d; };
+  for (const [t, v] of Object.entries(TAGS)) {
+    const O = OATHS[t], n = tagCount(t), sec = el('section', 'cs'); sec.style.setProperty('--tc', v.col);
+    const h = el('div', 'ch'); h.append(el('b', null, `${v.n} 계열`), el('em', null, `${Math.min(n, OATH_NEED)} / ${OATH_NEED}`)); sec.appendChild(h);
+    const bar = el('div', 'cb'); bar.appendChild(el('i')); bar.firstChild.style.width = Math.min(1, n / OATH_NEED) * 100 + '%'; sec.appendChild(bar);
+    const os = pk(O.id) ? '완성' : n >= OATH_NEED ? '열림 · 다음 선택지에 나옴' : `잠김 · ${OATH_NEED - n}개 더`;
+    const od = el('div', 'ci oath' + (pk(O.id) ? ' on' : '')); od.append(el('b', null, `${O.name} · ${os}`), el('span', null, O.desc)); sec.appendChild(od);
+    const L = PERKS.filter(P => P.tag === t && own(P));
+    if (L.length) L.forEach(P => sec.appendChild(item(P))); else sec.appendChild(el('p', 'pl', '아직 이 계열 각인이 없습니다'));
+    box.appendChild(sec);
+  }
+  const G2 = PERKS.filter(P => !P.tag && own(P)), sec = el('section', 'cs gen');
+  const h = el('div', 'ch'); h.append(el('b', null, '일반 각인'), el('em', null, `${G2.length}개`)); sec.appendChild(h);
+  if (G2.length) G2.forEach(P => sec.appendChild(item(P, P.rare ? '#ff9a8a' : null))); else sec.appendChild(el('p', 'pl', '없음'));
+  box.appendChild(sec);
+  $('ov-codex').classList.remove('hide'); sfx('ui');
+}
+function closeCodex() { $('ov-codex').classList.add('hide'); if (cdxBack) $(cdxBack).classList.remove('hide'); sfx('ui'); }
 function perkText() {
   const L = [...PERKS, ...Object.values(OATHS)].filter(P => pk(P.id)).map(P => P.max > 1 ? `${P.name} ${pk(P.id)}` : P.name);
   const T = Object.entries(TAGS).map(([t, v]) => `${v.n} ${Math.min(OATH_NEED, tagCount(t))}/${OATH_NEED}`).join(' · ');
@@ -321,10 +350,14 @@ function openEvent(o) {
 function togglePause() {
   if (G.mode !== 'play' || fsGate) return;
   paused = !paused; $('ov-pause').classList.toggle('hide', !paused); sfx('ui');
-  if (paused) { $('perkL').textContent = perkText(); $('retryB').textContent = G.dev ? '테스트 메뉴로' : '판 포기'; giveUpArm = 0; }
+  if (paused) {
+    $('perkL').textContent = G.tut ? '' : perkText(); $('retryB').textContent = G.dev ? '테스트 메뉴로' : '판 포기'; $('retryB').hidden = !!G.tut; giveUpArm = 0;
+    $('exitB').textContent = G.tut ? '수련 그만두기' : '게임 나가기'; $('pauseCdx').hidden = !G.run;
+  }
 }
 let giveUpArm = 0;
 function giveUp() {
+  if (G.tut) { goTitle(); return; }
   if (G.dev) { devOpen(); return; }
   const b = $('retryB');
   if (performance.now() - giveUpArm > 2500) { giveUpArm = performance.now(); b.textContent = '정말 포기? 한 번 더 누르기'; return; }
@@ -346,6 +379,7 @@ function showEnd() {
 }
 function refreshTitle() {
   const sv = loadRun(), b = $('contB');
+  $('tutB').textContent = tutDone() ? '튜토리얼 ✓' : '튜토리얼';
   b.hidden = !sv; if (sv) b.textContent = `이어하기 · ${ACTS[sv.act].sub}${sv.inNode ? ' 전투 다시' : ' 지도'}`;
 }
 
@@ -416,6 +450,14 @@ function start(data) {
   $('devGo').addEventListener('click', devFight);
   $('devX').addEventListener('click', devExit);
   $('devG').addEventListener('change', e => { DEV.god = e.target.checked; });
+  $('tutB').addEventListener('click', startTutorial);
+  $('tutDoneB').addEventListener('click', goTitle);
+  $('tutPlayB').addEventListener('click', play);
+  $('exitB').addEventListener('click', goTitle);
+  $('mapCdx').addEventListener('click', () => openCodex('ov-map'));
+  $('pauseCdx').addEventListener('click', () => openCodex('ov-pause'));
+  $('mapExit').addEventListener('click', () => { sfx('ui'); goTitle(); });
+  $('cdxX').addEventListener('click', closeCodex);
   // 상단 버튼: 조이스틱을 잡은 채(두 번째 손가락) 탭하면 브라우저가 click을 만들지 않으므로 손을 뗄 때 직접 처리
   for (const [id, fn] of [['pauseB', togglePause], ['fsB', toggleFs]]) {
     const b = $(id); let tapT = 0;
