@@ -118,7 +118,7 @@ function sfx(k, src, mul = 1) {
 function sfxTel(e, A) {
   const mul = e.T.boss ? 1.6 : e.T.elite ? 1.2 : .7;
   if (A.boom) sfx('fuse', e);
-  else if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage') sfx('cast', e, mul);
+  else if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'link') sfx('cast', e, mul);
   else if (e.type === 'hound') sfx('bark', e);
   else if (A.k === 'leap') sfx('leap', e, mul);
   else if (A.k === 'toll') sfx('telR', e, mul * 1.3);

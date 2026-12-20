@@ -60,18 +60,20 @@ function genMap(seed, act) {
 }
 
 // ---------- 적 구성 ----------
-const ECOST = { skel: 1, archer: 1.2, shield: 1.5, hound: .8, ghoul: 1.2, caster: 1.6, brute: 3.5, knight: 3.5 };
+const ECOST = { skel: 1, archer: 1.2, shield: 1.5, hound: .8, ghoul: 1.2, caster: 1.6, brute: 3.5, knight: 3.5, priest: 1.8, beetle: 2.2 };
 const HEAVY_T = { brute: 1, knight: 1 }, RANGED_T = { archer: 1, caster: 1 };
 // [등장하는 열, 종류]: 막 안에서 차례로 새 적을 소개
 const INTRO = [
   [[0, 'skel'], [0, 'archer'], [1, 'shield'], [2, 'hound'], [3, 'brute']],
-  [[0, 'skel'], [0, 'archer'], [0, 'shield'], [0, 'hound'], [0, 'ghoul'], [1, 'caster'], [2, 'brute']],
-  [[0, 'skel'], [0, 'archer'], [0, 'shield'], [0, 'hound'], [0, 'ghoul'], [0, 'caster'], [0, 'knight'], [2, 'brute']],
+  [[0, 'skel'], [0, 'archer'], [0, 'shield'], [0, 'hound'], [0, 'ghoul'], [1, 'caster'], [1, 'beetle'], [2, 'brute'], [3, 'priest']],
+  [[0, 'skel'], [0, 'archer'], [0, 'shield'], [0, 'hound'], [0, 'ghoul'], [0, 'caster'], [0, 'knight'], [0, 'beetle'], [1, 'priest'], [2, 'brute']],
 ];
 const TIPS = {
   skel: '기본 콤보와 회피', archer: '궁수: 화살도 패링할 수 있습니다', shield: '방패병: 정면은 강공격으로',
   hound: '사냥개: 노란 돌진도 패링됩니다', brute: '광전사: 빨간 장판은 회피', ghoul: '구울: 빨간 원이 터지기 전에 벗어나세요',
   caster: '저주술사: 발밑 표식을 피하세요', knight: '기사: 연속 공격 끝의 빨간 일격을 조심',
+  beetle: '잿껍질 갑충: 웅크리면 강공격으로 깨거나 물러나세요 (약공격은 가시에 찔림)',
+  priest: '재의 사제: 보호 사슬은 사제를 치거나, 사슬을 굴러 통과하면 끊깁니다',
 };
 // 묶음 하나의 예산: [기본, 열마다 증가] (손으로 짠 예전 웨이브에서 잰 값)
 const BUDGET = [[3, .3], [3.7, .3], [4.3, .5]];
@@ -80,7 +82,7 @@ function genEncounter(seed, act, col, elite, salt = 0) {
   const pool = INTRO[act].filter(([c]) => col >= c).map(([, t]) => t);
   const fresh = INTRO[act].filter(([c]) => c === col && c > 0).map(([, t]) => t);
   const [b0, inc] = BUDGET[act], B = (b0 + inc * col) * (elite ? 1.3 : 1);
-  const lead = elite ? [[['brute']], [['brute', 'caster'], ['brute', 'ghoul']], [['knight', 'knight'], ['knight', 'brute']]][act] : null;
+  const lead = elite ? [[['brute']], [['brute', 'caster'], ['brute', 'ghoul'], ['brute', 'priest']], [['knight', 'knight'], ['knight', 'brute'], ['knight', 'priest']]][act] : null;
   const groups = [];
   for (let g = 0; g < 3; g++) {
     const grp = []; let left = B + (g === 2 ? .3 : 0);
@@ -89,7 +91,8 @@ function genEncounter(seed, act, col, elite, salt = 0) {
     if (g === 0) for (const t of fresh) if (!grp.includes(t) && (!HEAVY_T[t] || !grp.some(x => HEAVY_T[x]))) put(t);
     for (let guard = 0; left > .7 && grp.length < 5 && guard < 20; guard++) {
       const opts = pool.filter(t => ECOST[t] <= left + .3 && !(HEAVY_T[t] && grp.some(x => HEAVY_T[x]))
-        && !(RANGED_T[t] && grp.filter(x => RANGED_T[x]).length >= 2));
+        && !(RANGED_T[t] && grp.filter(x => RANGED_T[x]).length >= 2)
+        && !(t === 'priest' && grp.includes('priest')) && !(t === 'beetle' && grp.filter(x => x === 'beetle').length >= 2));
       if (!opts.length) break;
       put(rweight(r, opts.map(t => [t, HEAVY_T[t] ? .45 : t === 'skel' ? 1.4 : 1])));
     }

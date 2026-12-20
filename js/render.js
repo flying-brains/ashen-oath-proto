@@ -170,7 +170,7 @@ function drawGround() {
     if (e.st !== 'wind') continue;
     const A = e.atk, f = clamp(e.t / A.wind, 0, 1), col = A.par ? '255,210,63' : '255,59,74';
     if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward' || A.k === 'hop') continue;   // 파고들기·껍질·무적: 바닥 표시 없음 (몸짓으로 보여 줌)
-    if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'rain') {
+    if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'rain' || A.k === 'link') {
       ctx.strokeStyle = `rgba(190,110,255,${.4 + f * .5})`; ctx.lineWidth = .08; ctx.setLineDash([.25, .15]);
       ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(G.t * 3); ctx.beginPath(); ctx.arc(0, 0, .7 + f * .6, 0, TAU); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
       continue;
@@ -539,6 +539,36 @@ function enemyWeaponAng(e, sf, side) {
   return sf + side * .9;
 }
 // 오르덴의 종에 갇힘: 플레이어 위로 떨어져 덮인 재빛 종
+// 재의 사제의 보호 사슬(사제 지팡이 → 아군, 아군은 금빛 막) · 웅크린 갑충의 남은 시간
+function drawLinks() {
+  const k = view.S / 48;
+  for (const e of G.en) {
+    if (e.st === 'curl' && e.T.curl) {
+      const [sx, sy] = iso(e.x, e.y), f = clamp(e.t / e.T.curl.dur, 0, 1), r = 30 * k;
+      ctx.save(); ctx.translate(sx, sy); ctx.scale(1, .5); ctx.lineWidth = 3 * k;
+      ctx.strokeStyle = 'rgba(216,210,200,.25)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = f > .75 ? 'rgba(255,90,70,.85)' : 'rgba(216,210,200,.8)'; ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke();
+      ctx.restore();
+    }
+    const q = e.link; if (!q || e.st === 'dead') continue;
+    const [ax, ay] = iso(e.x, e.y), [bx, by] = iso(q.x, q.y), sc = typeScale(q.T), y0 = ay - 46 * k, y1 = by - 22 * k * sc, pulse = .6 + .4 * Math.sin(G.t * 8);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(255,214,120,${.25 * pulse})`; ctx.lineWidth = 7 * k; ctx.beginPath(); ctx.moveTo(ax + 8 * k, y0); ctx.lineTo(bx, y1); ctx.stroke();
+    ctx.setLineDash([6 * k, 5 * k]); ctx.lineDashOffset = -G.t * 40 * k; ctx.strokeStyle = 'rgba(255,231,160,.9)'; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.moveTo(ax + 8 * k, y0); ctx.lineTo(bx, y1); ctx.stroke();
+    ctx.setLineDash([]);
+    const R = (q.T.r + .5) * view.S * .75;
+    ctx.fillStyle = `rgba(255,214,120,${.08 + .05 * pulse})`; ctx.strokeStyle = `rgba(255,231,160,${.45 + .3 * pulse})`; ctx.lineWidth = 2 * k;
+    ctx.beginPath(); ctx.ellipse(bx, by - R * .55, R, R * 1.05, 0, Math.PI, 0); ctx.ellipse(bx, by, R, R * .5, 0, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+}
+function drawNetTrap(p) {   // 궁수장 그물: 몸 위에 덮인 붉은 그물
+  const [sx, sy] = iso(p.x, p.y), k = view.S / 48, w = 18 * k, h = 34 * k;
+  ctx.save(); ctx.translate(sx + Math.sin(G.t * 40) * k * .6, sy); ctx.strokeStyle = 'rgba(255,110,80,.9)'; ctx.lineWidth = 1.5 * k;
+  for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * w / 3, 2 * k); ctx.quadraticCurveTo(i * w / 5, -h * .7, 0, -h); ctx.stroke(); }
+  for (let j = 1; j <= 3; j++) { const yy = -h * j / 4, ww = w * (1 - j / 5); ctx.beginPath(); ctx.ellipse(0, yy, ww, ww * .35, 0, 0, TAU); ctx.stroke(); }
+  ctx.restore();
+}
 function drawTrapBell(p) {
   const Q = p.trap, [sx, sy] = iso(p.x, p.y), k = view.S / 48, drop = clamp((Q.t0 = Q.t0 || Q.t, Q.t0 - Q.t) / .12, 0, 1);
   const w = 21 * k, h = 50 * k, y0 = sy + 5 * k - (1 - drop) * 40 * k, sh = Math.sin(G.t * 50) * k * (Q.tick > .25 ? 1.5 : .3);
@@ -572,6 +602,7 @@ function eFrame(e, M) {
     case 'wind': return ['wind', e.t / e.atk.wind < .45 ? 0 : 1];
     case 'roar': return ['wind', 1];
     case 'recover': return ['rec', 0];
+    case 'curl': return M.anims.curl ? ['curl', 0] : ['broken', 0];
     case 'broken': case 'dead': case 'downed': return ['broken', 0];
     default: return ['idle', Math.floor(G.t * 1.6 + e.x)];
   }
@@ -1041,7 +1072,7 @@ function collectLights() {
     else if (t === 'varkus') { if (e.under) addLight(e.x, e.y, 2.2, '255,110,40', e.surf ? .8 : .4, e.surf ? .12 : 0, 0); else if (!(e.shell > 0)) addLight(e.x, e.y, 3.2, '255,120,50', e.p2 ? .75 : .35 + Math.sin(G.t * 2.2) * .12, e.p2 ? .14 : 0, .6); }   // 갈라진 틈이 숨 쉬듯
     if (e.st === 'wind') {
       const A = e.atk, f = clamp(e.t / A.wind, 0, 1);
-      if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'rain') { addLight(e.x, e.y, 2.6, '190,110,255', .4 + .5 * f, .15 * f, .5); continue; }
+      if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'rain' || A.k === 'link') { addLight(e.x, e.y, 2.6, '190,110,255', .4 + .5 * f, .15 * f, .5); continue; }
       const col = A.par ? '255,210,63' : '255,59,74';
       if (A.k === 'leap') { addLight(e.tx, e.ty, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'toll') { addLight(e.x, e.y, 4.5, '255,200,120', .3 + .5 * f, .1 * f, 0); continue; }
@@ -1102,11 +1133,11 @@ function render(rdt) {
   drawGround();
   screenT(ctx);
   const list = G.en.map(e => [e.x + e.y, () => drawEnemy(e)]);
-  list.push([G.p.x + G.p.y + .01, () => G.p.trap ? drawTrapBell(G.p) : drawPlayer(G.p)]);   // 종에 갇히면 종만 보임
+  list.push([G.p.x + G.p.y + .01, () => G.p.trap && G.p.trap.kind !== 'net' ? drawTrapBell(G.p) : (drawPlayer(G.p), G.p.trap && drawNetTrap(G.p))]);   // 종에 갇히면 종만 보임, 그물은 몸 위에 덮임
   for (const [x, y] of BRAZIERS) list.push([x + y, () => drawBrazier(x, y)]);
   for (const [x, y, h, b] of PILLARS) list.push([x + y, () => drawPillar(x, y, h, b)]);
   list.sort((a, b) => a[0] - b[0]); for (const [, f] of list) f();
-  drawProjectiles(); drawParticles(false);
+  drawLinks(); drawProjectiles(); drawParticles(false);
   if (settings.fx) { lightPass(); sampleGhost(G.p); drawGhosts(); }
   drawPlayerXray();
   drawParticles(true);

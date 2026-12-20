@@ -43,6 +43,17 @@ const ETYPES = {
   knight: { name: '잿빛 기사', hp: 260, brk: 130, spd: 2.5, r: .6, role: 'm', elite: 1, guard: 1, scale: 1.3,
     atk: [{ k: 'cone', r: 2.1, arc: 100, wind: .55, dmg: 19, par: 1, cd: 2.0, combo: 3, fin: { k: 'circle', r: 2.4, wind: .8, dmg: 28, par: 0 } },
           { k: 'line', r: 5, wind: .9, dmg: 28, par: 0, cd: 2.6 }] },
+  // 재의 사제: 뒤에서 아군 하나에 보호 사슬(그동안 그 적은 피해 무효). 사슬을 거는 동안은 공격하지 않음
+  //   사제가 맞거나 쓰러지면, 또는 사슬을 굴러서 통과하면 끊김 → 사제를 먼저 노리거나 사슬을 끊어야 함
+  priest: { name: '재의 사제', hp: 55, brk: 34, spd: 2.1, r: .42, role: 'r', priest: 1,
+    atk: [{ k: 'mark', r: 1.3, n: 1, wind: .8, delay: 1.0, dmg: 18, par: 0, cd: 3.4 }],
+    link: { k: 'link', wind: .85, cd: 2.6, range: 8 } },
+  // 잿껍질 갑충: 짧은 시간에 여러 번 맞으면 껍질에 웅크림. 웅크린 동안 약공격은 튕겨 나오며 가시에 다침
+  //   강공격(차지·반격·스킬)은 껍질을 깨 바로 붕괴. 웅크림이 끝나면 몸을 펴며 주위를 휩쓺(빨강) → 물러나 기다리거나 강공격
+  beetle: { name: '잿껍질 갑충', hp: 120, brk: 80, spd: 2.1, r: .55, role: 'm',
+    atk: [{ k: 'cone', r: 1.7, arc: 80, wind: .6, dmg: 18, par: 1, cd: 1.6 },
+          { k: 'line', r: 4.5, wind: .85, dmg: 22, par: 0, cd: 2.8 }],
+    curl: { hits: 3, win: 1.4, dur: 2.2, cd: 4, thorn: 9, unroll: { k: 'circle', r: 2.3, wind: .5, dmg: 24, par: 0, cd: 1.6 } } },
   // 수련장 전용: 수련 기사 (tutorial.js가 움직임·공격을 정함, 쓰러지지 않음)
   tdummy: { name: '수련 기사', draw: 'knight', tut: 1, hp: 6000, brk: 400, spd: 2.2, r: .6, role: 'tut', scale: 1.3,
     atk: [{ k: 'cone', r: 2.4, arc: 110, wind: .95, dmg: 8, par: 1, cd: 2.0 },
@@ -737,6 +748,23 @@ function dealDamage(e, dmg, brk, o = {}) {
   if ((T.guard || e.guard) && front && e.st !== 'broken' && e.st !== 'stagger' && !o.exec && !o.env) {
     if (o.heavy) brk *= 1.5; else { dmg *= .2; brk *= .5; blocked = true; }
   }
+  if (e.linkBy && !o.exec) {   // 재의 사제의 보호 사슬: 피해·붕괴 무효
+    if (!o.dot) { addNum(e.x, e.y, 0, 'block'); addFx({ k: 'spark', x: e.x, y: e.y, dur: .14, blk: 1 }); sfx('block', e); hitstop(.02); if ((e.wardTxt || 0) < G.t) { e.wardTxt = G.t + .8; addText(e.x, e.y - .8, '보호 사슬', '#ffe7a0'); } }
+    return;
+  }
+  if (T.priest && e.link && !o.dot) unlink(e, '사슬 끊김');   // 사제가 맞으면 사슬이 끊김
+  if (T.curl && e.st === 'curl' && !o.exec) {   // 잿껍질: 강공격은 껍질을 깨고, 약공격은 튕겨 나오며 가시에 찔림
+    if (o.heavy && !o.thorn) {
+      e.st = 'move'; burst(e.x, e.y, 30, '#8d877f', 5, 5); addText(e.x, e.y - .8, '껍질 파괴', '#ffd23f', true); shake(4); breakEnemy(e); brk = 0;
+    } else {
+      if (!o.dot) { addNum(e.x, e.y, 0, 'block'); addFx({ k: 'spark', x: e.x, y: e.y, dur: .14, blk: 1 }); sfx('block', e); hitstop(.03); }
+      if (!o.dot && !o.thorn && dist(p, e) < 3.2 && (e.thornT || 0) < G.t && p.iframe <= 0 && p.st !== 'dead') {
+        e.thornT = G.t + .45; addText(p.x, p.y - .6, '가시', '#ff9a6a'); hurtPlayer(Math.round(T.curl.thorn * (e.dmgMul || 1)), e);
+      }
+      return;
+    }
+  }
+  if (T.curl && !o.dot && e.st !== 'broken') { (e.hitLog || (e.hitLog = [])).push(G.t); }
   if (e.ward > 0 && !o.exec) {   // 불멸의 맹세: 모든 피해·붕괴 무효
     if (!o.dot) { addNum(e.x, e.y, 0, 'block'); addFx({ k: 'spark', x: e.x, y: e.y, dur: .14, blk: 1 }); sfx('block', e); hitstop(.02); if ((e.wardTxt || 0) < G.t) { e.wardTxt = G.t + .6; addText(e.x, e.y - .8, '무적', '#ffe7a0'); } }
     return;
@@ -887,6 +915,16 @@ function updateEnemy(e, dt) {
   if (e.hop) { const H = e.hop; H.t += dt; const k = Math.min(1, H.t / H.dur); e.x = lerp(H.x0, H.x1, k); e.y = lerp(H.y0, H.y1, k); e.z = Math.sin(Math.PI * k) * .9; if (k >= 1) { e.hop = null; e.z = 0; burst(e.x, e.y, 10, '#8d8392', 3, 3); } }
   if (e.mark > 0) e.mark -= dt;
   if (e.shell > 0) e.shell -= dt;
+  if (e.linkBy) { const q = e.linkBy; if (q.st === 'dead' || q.remove || q.st === 'broken' || q.st === 'stagger' || q.link !== e || e.st === 'dead' || dist(q, e) > q.T.link.range + 2) unlink(q, q.st === 'dead' ? '사슬 끊김' : null); }
+  if (T.priest && e.link && p_dodgeCut(e)) { unlink(e, '사슬 끊김'); e.st = 'stagger'; e.stun = 1.2; e.t = 0; releaseTok(e); gainMom(8); sfx('parry', e, .8); }
+  if (T.curl && (e.st === 'move' || e.st === 'recover' || e.st === 'wind' || e.st === 'stagger') && G.t >= (e.curlCd || 0) && e.hitLog) {
+    e.hitLog = e.hitLog.filter(t => G.t - t < T.curl.win);
+    if (e.hitLog.length >= T.curl.hits) {
+      releaseTok(e); e.st = 'curl'; e.t = 0; e.atk = null; e.z = 0; e.hitLog = []; e.curlCd = G.t + T.curl.dur + T.curl.cd;
+      addText(e.x, e.y, '웅크림', '#d8d2c8', true); burst(e.x, e.y, 14, '#8d877f', 3, 3); sfx('shell', e, 1.4);
+      addFx({ k: 'ring', x: e.x, y: e.y, r0: 1.4, r1: .6, dur: .3, col: '#bdb6ac' });
+    }
+  }
   if (e.ward > 0 && (e.ward -= dt) <= 0) { e.spdMul = e.wardSpd || e.spdMul; addText(e.x, e.y, '맹세가 흔들림', '#c8c4be'); }
   if (e.p2 && T.p2.trail && (e.st === 'move' || e.st === 'wind')) {   // 다시 타오름: 지나간 자리에 불 자국
     const L = e.trail || (e.trail = { x: e.x, y: e.y });
@@ -900,6 +938,7 @@ function updateEnemy(e, dt) {
     case 'stagger': if (e.t >= e.stun) { e.st = 'move'; e.t = 0; } return;
     case 'broken': if (e.t >= e.bdur && !e.execLock) { e.st = 'move'; e.t = 0; e.brk = e.maxBrk; } return;
     case 'recover': if (e.t >= e.rec) { e.st = 'move'; e.t = 0; } return;
+    case 'curl': if (e.t >= T.curl.dur) { startWind(e, T.curl.unroll); addText(e.x, e.y, '펼침', '#ff9a6a'); } return;
     case 'downed': if (e.t >= e.down) reviveTwin(e); return;
     case 'under': {     // 바르쿠스 잠행: 그림자로 쫓아오다 멈추고, 빨간 원이 차면 솟구침
       const A = e.uA;
@@ -971,12 +1010,39 @@ function updateEnemy(e, dt) {
     }
   } else {
     const vis = onScreen(e.x, e.y, -24);
+    if (T.priest) { priestThink(e, d, a, dt, vis); return; }
     if (d < 4.5) emove(e, a + Math.PI, T.spd, dt);
     else if (d > 7.5 || !vis) emove(e, a, T.spd, dt);
     else { const tan = a + Math.PI / 2 * e.orbit; emove(e, tan, T.spd * .3, dt); }
     // 화면 밖에서는 원거리 공격 금지
     if (e.cd <= 0 && !e.tok && G.tokens.r < 1 && vis && d < 9.5) { e.tok = 'r'; G.tokens.r++; startWind(e, T.atk[0]); }
   }
+}
+// 재의 사제: 거리를 두며 아군 하나에 사슬을 검. 사슬이 걸려 있으면 공격하지 않고, 아군이 없을 때만 표식
+const linkable = (q, e) => q !== e && !q.T.priest && !q.T.boss && !q.linkBy && q.st !== 'dead' && q.st !== 'spawn' && q.st !== 'downed' && dist(q, e) < e.T.link.range;
+function priestThink(e, d, a, dt, vis) {
+  const T = e.T; if (e.link && (e.link.st === 'dead' || e.link.remove || e.link.linkBy !== e)) unlink(e);
+  const anchor = e.link;
+  let ally = anchor;   // 사슬을 걸 아군 곁에 머묾 (가장 가까운 아군)
+  if (!ally) { let bd = 1e9; for (const q of G.en) if (q !== e && !q.T.priest && !q.T.boss && q.st !== 'dead' && q.st !== 'spawn') { const dd = dist(q, e); if (dd < bd) { bd = dd; ally = q; } } }
+  if (d < 4) emove(e, a + Math.PI, T.spd, dt);
+  else if (ally && dist(e, ally) > T.link.range - 2) emove(e, angTo(e, ally), T.spd, dt);
+  else if (d > 7.5 || !vis) emove(e, a, T.spd, dt);
+  else emove(e, a + Math.PI / 2 * e.orbit, T.spd * .3, dt);
+  if (anchor) return;
+  if ((e.lcd = (e.lcd ?? .6) - dt) <= 0 && vis && G.en.some(q => linkable(q, e))) { e.lcd = T.link.cd; startWind(e, T.link); return; }
+  if (!G.en.some(q => q !== e && !q.T.priest && q.st !== 'dead') && e.cd <= 0 && !e.tok && G.tokens.r < 1 && vis && d < 9.5) { e.tok = 'r'; G.tokens.r++; startWind(e, T.atk[0]); }
+}
+function unlink(e, msg) {
+  const q = e.link; e.link = null; e.lcd = Math.max(e.lcd || 0, e.T.link.cd);
+  if (q && q.linkBy === e) q.linkBy = null;
+  if (msg && q) { addText((e.x + q.x) / 2, (e.y + q.y) / 2, msg, '#ffe7a0'); burst(q.x, q.y, 12, '#ffe7a0', 3, 3); sfx('break', q, .7); }
+}
+// 구르는 중에 사제와 아군 사이 사슬을 지나가면 끊김
+function p_dodgeCut(e) {
+  const p = G.p, q = e.link; if (p.st !== 'dodge' || !q) return false;
+  const vx = q.x - e.x, vy = q.y - e.y, L2 = vx * vx + vy * vy || 1, t = clamp(((p.x - e.x) * vx + (p.y - e.y) * vy) / L2, 0, 1);
+  return Math.hypot(e.x + vx * t - p.x, e.y + vy * t - p.y) < .6;
 }
 const assistLen = e => clamp(dist(e, G.p) + 1.2, 2.5, 9);
 function startPull(e) {
@@ -1001,6 +1067,11 @@ function strike(e, A) {
       const grp = A.arrow ? { hit: false } : null;   // 궁수장 부채꼴: 한 번 맞으면 같은 묶음의 나머지는 지나감
       for (let i = 0; i < A.n; i++) { shoot(e, e.face + (A.n > 1 ? (i / (A.n - 1) - .5) * sp : 0), A.speed, dmg, A.par, A.arrow ? 'arrow' : 'fire'); if (A.arrow) { const b = G.proj[G.proj.length - 1]; b.big = 1; b.life = 1.3; b.grp = grp; } }
       sfx(A.arrow ? 'arrow' : 'fire', e, A.arrow ? 1.3 : 1); return;
+    }
+    case 'link': {     // 재의 사제: 가장 가까운(정예 우선) 아군에게 보호 사슬
+      const L = G.en.filter(q => linkable(q, e)).sort((x, y) => (y.T.elite ? 1 : 0) - (x.T.elite ? 1 : 0) || dist(x, G.p) - dist(y, G.p));
+      const q = L[0]; if (!q) return;
+      e.link = q; q.linkBy = e; addText(q.x, q.y - .6, '보호 사슬', '#ffe7a0'); addFx({ k: 'ring', x: q.x, y: q.y, r0: .4, r1: 1.4, dur: .35, col: '#ffe7a0' }); sfx('cast', e); return;
     }
     case 'snipe': {    // 궁수장 저격: 아주 빠른 한 발 (노랑: 패링하면 되받아 쏨)
       shoot(e, e.face, A.speed, dmg, 1, 'arrow'); const b = G.proj[G.proj.length - 1]; b.big = 2; b.life = A.r / A.speed;
@@ -1166,7 +1237,7 @@ function updateProj(dt) {
     } else if (!b.checked && !(b.grp && b.grp.hit) && dist(b, p) < (b.kind === 'fire' ? .6 : b.kind === 'net' ? .75 : .55)) {
       b.checked = true;
       const r = resolvePlayerHit(b, b.dmg, b.par, b);
-      if (r === 'hit' && b.trap) trapPlayer(b.src, b.trap, b.dmg * 2);
+      if (r === 'hit' && b.trap) trapPlayer(b.src, b.trap, b.dmg * 2, 'net');
       if (r === 'hit' || r === 'counter') b.life = 0;
       if (r === 'hit' && b.grp) b.grp.hit = true;
     }
@@ -1202,10 +1273,10 @@ function waveTick(h, dt) {
   h.hit = true; if (resolvePlayerHit(h, h.dmg, 0, null) === 'hit' && h.grp) h.grp.hit = true;
 }
 // 종에 갇힘: 잠깐 움직이지 못하고 울림 피해를 받음
-function trapPlayer(e, dur, dmg) {
+function trapPlayer(e, dur, dmg, kind) {
   const p = G.p; if (p.st === 'dead') return;
-  p.trap = { t: dur, x: p.x, y: p.y, tick: .35, dmg: Math.round(dmg * .2) };
-  addText(p.x, p.y, '갇힘', '#ffd9a0', true); sfx('bell', p);
+  p.trap = { t: dur, x: p.x, y: p.y, tick: .35, dmg: Math.round(dmg * .2), kind };
+  addText(p.x, p.y, kind === 'net' ? '그물' : '갇힘', '#ffd9a0', true); sfx(kind === 'net' ? 'chain' : 'bell', p);
 }
 // 오래 남는 불 장판 (바르쿠스): 서 있으면 0.5초마다 작은 화상, 구르는 중에는 안전
 function addBurn(x, y, r, life, src, k = 1) {
