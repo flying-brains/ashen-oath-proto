@@ -131,6 +131,16 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
 #tut{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:45%;transform:translateX(-50%);z-index:4;width:min(400px,38vw);padding:8px 14px;border-radius:12px;background:#0b090dcc;border:1px solid #ffd23f55;text-align:center;pointer-events:none;color:#f6e7cb}
 #tut.hide,body.menu #tut{display:none}#tut b{display:block;font:17px "Black Han Sans",sans-serif;color:#ffd23f}#tut span{display:block;font-size:14px;margin-top:2px}#tut em{display:block;font-style:normal;font-size:13px;color:#9fffb0;margin-top:2px}#tut i{display:block;font-style:normal;font-size:12px;color:#ff9a8a;margin-top:3px}
 .mb{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.tbs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+.tb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;background:#1a1318cc;border:1px solid #ffffff14;color:#f6e7cb;position:relative}
+.tb svg{width:64px;height:64px;overflow:visible}.tb .rg{fill:none;stroke:#ffffff1c}.tb .rg.on{stroke:var(--tc)}.tb .ct{font:20px "Black Han Sans",sans-serif;fill:#f6e7cb;text-anchor:middle;dominant-baseline:central}
+.tb .om{font-size:22px;fill:#5a5058;text-anchor:middle;dominant-baseline:central}.tb.open .om{fill:var(--tc);animation:opn 1s ease-in-out infinite alternate}.tb.own .om{fill:var(--tc);filter:drop-shadow(0 0 5px var(--tc))}
+.tb b{font:15px "Black Han Sans",sans-serif;color:var(--tc)}.tb small{font-size:11px;color:#b8a994}.tb.own{border-color:var(--tc);box-shadow:0 0 12px color-mix(in srgb,var(--tc) 35%,transparent) inset}
+.tb>div>b,.tb>div>small,.tb>div>i{display:block}.tb>div>i{font-style:normal;font-size:12px;color:#8d8392;margin-top:1px}.tb.own>div>i{color:var(--tc);font-weight:700}.tb.open>div>i{color:#f6e7cb}
+@keyframes opn{from{opacity:.45}to{opacity:1}}
+.tbs.sm{grid-template-columns:repeat(5,auto);justify-content:center;gap:6px;margin:0 0 4px}.tbs.sm .tb{flex-direction:row;padding:3px 10px 3px 4px;border-radius:999px;gap:6px}
+.tbs.sm .tb svg{width:30px;height:30px;flex:none}.tbs.sm .tb b,.tbs.sm .tb small{white-space:nowrap}.tbs.sm .tb small{margin-left:3px}.tbs.sm .tb b{font-size:13px}.tbs.sm .tb small{font-size:11px}
+@media (max-width:560px){.tbs{grid-template-columns:repeat(3,minmax(0,1fr))}.tbs.sm{grid-template-columns:repeat(3,auto)}}
 .cdx{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;text-align:left;margin:6px 0 12px}
 .cs{background:#1a1318cc;border:1px solid #ffffff1a;border-left:3px solid var(--tc,#8d8392);border-radius:10px;padding:10px 12px}
 .cs .ch{display:flex;justify-content:space-between;align-items:baseline}.cs .ch b{font:18px "Black Han Sans",sans-serif;color:var(--tc,#f6e7cb)}.cs .ch em{font-style:normal;color:#f6e7cb;font-size:14px}
@@ -240,8 +250,9 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
   <div class="card">
     <h2>각인 선택</h2>
     <p id="perkS"></p>
+    <div class="tbs sm" id="perkT"></div>
     <div class="perks" id="perkC"></div>
-    <button class="go alt sm" id="perkK">건너뛰기 · 재 +20</button>
+    <div class="mb"><button class="go alt sm" id="perkCdx">보유 각인 보기</button><button class="go alt sm" id="perkK">건너뛰기 · 재 +20</button></div>
   </div>
 </div>
 <div class="ov hide" id="ov-map">
@@ -255,7 +266,8 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
 <div class="ov hide" id="ov-codex">
   <div class="card wide">
     <h2>각인 확인</h2>
-    <p class="pl">한 계열에서 서로 다른 각인을 모으면 그 계열의 맹세가 열립니다</p>
+    <p class="pl">한 계열에서 서로 다른 각인을 4개 모으면 그 계열의 궁극 각인인 맹세가 열립니다</p>
+    <div class="tbs" id="cdxS"></div>
     <div class="cdx" id="cdxC"></div>
     <button class="go" id="cdxX">닫기</button>
   </div>

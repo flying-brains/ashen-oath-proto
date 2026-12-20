@@ -290,14 +290,41 @@ function openPerks(done, sub, list, rare) {
     box.appendChild(b);
   }
   $('perkK').onclick = () => pick(() => { gainAsh(20); sfx('ui'); });
-  $('perkS').textContent = (sub || '') + ' · 하나를 고르세요';
+  $('perkS').textContent = (sub || '') + ' · 하나를 고르세요'; tagBadges($('perkT'), true);
   $('ov-perk').classList.remove('hide');
   setTimeout(() => box.classList.remove('wait'), 600);   // 연타하던 손가락이 바로 고르지 않게
+}
+// 계열 요약: 고리(맹세까지 칸) + 가운데 맹세 문양(잠김·열림·보유) + 보유 개수
+const oathState = t => pk(OATHS[t].id) ? 'own' : tagCount(t) >= OATH_NEED ? 'open' : 'lock';
+function tagBadges(box, small) {
+  box.textContent = '';
+  const ring = (n, need, mid) => {
+    const R = 26, C = 2 * Math.PI * R, seg = C / need, gap = 5;
+    let s = `<svg viewBox="-32 -32 64 64">`;
+    for (let i = 0; i < need; i++) s += `<circle class="rg${i < n ? ' on' : ''}" r="${R}" stroke-width="7" stroke-dasharray="${seg - gap} ${C - seg + gap}" stroke-dashoffset="${-i * seg - gap / 2}" transform="rotate(-90)"/>`;
+    return s + mid + '</svg>';
+  };
+  for (const [t, v] of Object.entries(TAGS)) {
+    const n = tagCount(t), st = oathState(t), d = el('div', 'tb ' + st); d.style.setProperty('--tc', v.col);
+    const lv = PERKS.filter(P => P.tag === t).reduce((s, P) => s + pk(P.id), 0);
+    d.innerHTML = ring(Math.min(n, OATH_NEED), OATH_NEED, st === 'lock' && !small ? `<text class="ct">${n}</text>` : `<text class="om">✦</text>`);
+    const tx = el('div'); tx.append(el('b', null, small ? `${v.n} ${n}` : v.n));
+    if (small) tx.append(el('small', null, st === 'own' ? '맹세 ✓' : st === 'open' ? '맹세 열림' : `맹세까지 ${OATH_NEED - n}`));
+    else tx.append(el('small', null, `각인 ${n}종${lv > n ? ` · ${lv}단계` : ''}`), el('i', null, st === 'own' ? `✦ ${OATHS[t].name} 보유` : st === 'open' ? `✦ ${OATHS[t].name} 열림` : `맹세까지 ${OATH_NEED - n}개`));
+    if (small) d.append(...tx.childNodes); else { tx.style.textAlign = 'center'; d.appendChild(tx); }
+    box.appendChild(d);
+  }
+  const gn = PERKS.filter(P => !P.tag && pk(P.id)).length, g = el('div', 'tb gen'); g.style.setProperty('--tc', '#cbb99c');
+  g.innerHTML = ring(0, 1, `<text class="ct">${gn}</text>`).replace('class="rg"', 'class="rg' + (gn ? ' on' : '') + '"');
+  const tx = el('div'); tx.append(el('b', null, small ? `일반 ${gn}` : '일반')); if (!small) tx.append(el('small', null, `각인 ${gn}종`), el('i', null, '맹세 없음'));
+  if (small) g.append(...tx.childNodes); else { tx.style.textAlign = 'center'; g.appendChild(tx); }
+  box.appendChild(g);
 }
 // 각인 확인: 계열마다 모은 수·맹세 상태·가진 각인의 효과
 let cdxBack = null;
 function openCodex(back) {
   cdxBack = back; $(back).classList.add('hide');
+  tagBadges($('cdxS'));
   const box = $('cdxC'); box.textContent = '';
   const own = P => pk(P.id) > 0, lvTxt = P => P.max > 1 ? ` ${pk(P.id)}/${P.max}단계` : '';
   const item = (P, col) => { const d = el('div', 'ci'); const n = el('b', null, P.name + lvTxt(P)); if (col) n.style.color = col; d.append(n, el('span', null, P.desc)); return d; };
@@ -489,6 +516,7 @@ function start(data) {
   $('tutPlayB').addEventListener('click', play);
   $('exitB').addEventListener('click', goTitle);
   $('mapCdx').addEventListener('click', () => openCodex('ov-map'));
+  $('perkCdx').addEventListener('click', () => openCodex('ov-perk'));
   $('pauseCdx').addEventListener('click', () => openCodex('ov-pause'));
   $('mapExit').addEventListener('click', () => { sfx('ui'); goTitle(); });
   $('cdxX').addEventListener('click', closeCodex);
