@@ -62,12 +62,12 @@ const ETYPES = {
   // 잿빛 종지기: 종을 울려 퍼지는 파동 고리(굴러서 통과), 친 자리가 한 번 더 터지는 메아리, 종을 덮어씌워 가둠
   orden: { name: '잿빛 종지기 오르덴', boss: 1, elite: 1, scale: 1.85, hp: 1900, brk: 380, spd: 2.3, r: .85, role: 'b',
     atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .6, dmg: 17, par: 1, cd: 1.7, combo: 3, w: 2, rmax: 2.4, fin: { k: 'circle', r: 2.7, wind: .8, dmg: 28, par: 0, echo: 1.4 } },
-          { k: 'toll', n: 2, speed: 6, gap: 0, gapT: .7, wind: 1.05, dmg: 22, par: 0, cd: 2.4, w: 1.4 },
+          { k: 'toll', n: 2, speed: 6, gap: 0, gapT: .7, wind: 1.05, dmg: 18, par: 0, cd: 2.4, w: 1.1, rest: 1.0 },
           { k: 'cone', r: 3.2, arc: 70, wind: .8, dmg: 24, par: 1, lunge: .8, echo: 1.3, cd: 2, w: 1.1, rmax: 3.4 },
           { k: 'leap', r: 2.3, wind: 1.2, dmg: 20, par: 0, cd: 2.6, w: 1.3, rmin: 4.5, trap: 1.1 }],
     p2: { at: .5, msg: '깨진 종', spd: 1.15, rec: .35, atk: [
           { k: 'cone', r: 2.6, arc: 120, wind: .55, dmg: 18, par: 1, cd: 1.5, combo: 3, w: 2, rmax: 2.4, echo: 1.2, fin: { k: 'circle', r: 3, wind: .75, dmg: 30, par: 0, echo: 1.2 } },
-          { k: 'toll', n: 4, speed: 7, gap: 90, gapT: .7, wind: .95, dmg: 24, par: 0, cd: 2.2, w: 1.6, echoAt: 3 },
+          { k: 'toll', n: 3, speed: 7, gap: 90, gapT: .7, wind: .95, dmg: 20, par: 0, cd: 2.2, w: 1.2, echoAt: 2, rest: .9 },
           { k: 'cone', r: 3.4, arc: 70, wind: .7, dmg: 26, par: 1, lunge: .9, echo: 1.1, cd: 1.8, w: 1.1, rmax: 3.6 },
           { k: 'leap', r: 2.6, wind: 1.05, dmg: 22, par: 0, cd: 2.2, w: 1.4, rmin: 4, trap: 1.3, after: 1 }] } },
   witch: { name: '재의 마녀 이셀', boss: 1, elite: 1, scale: 1.5, hp: 2300, brk: 400, spd: 2.2, r: .6, role: 'b', ranged: 1,
@@ -914,7 +914,7 @@ function updateEnemy(e, dt) {
           if (e.combo === 1 && A.fin) { e.atk = A.fin; e.t = 0; } else e.t = A.wind * .3;
         } else {
           const base = e.atks.includes(A) ? A : e.atks.find(x => x.fin === A) || A;
-          e.st = 'recover'; e.t = 0; e.rec = A.k === 'blink' ? .15 : e.rec0 || (T.boss ? .45 : .55); e.recK = A.k; e.atk = null; releaseTok(e);
+          e.st = 'recover'; e.t = 0; e.rec = A.k === 'blink' ? .15 : A.rest || e.rec0 || (T.boss ? .45 : .55); e.recK = A.k; e.atk = null; releaseTok(e);
           if (A.k === 'breath') e.rec = Math.max(e.rec, .7);
           e.cd = (base.cd || 1) * rand(.8, 1.2) * (e.cdMul || 1);
           if (A.k === 'summon') e.sumCd = 12;
@@ -992,8 +992,9 @@ function strike(e, A) {
     case 'toll': {      // 오르덴: 종을 쳐 고리 여러 개를 차례로 퍼뜨림. 깨진 종(gap)은 고리마다 틈이 생기고 틈이 돌아감
       shake(5); sfx('bell', e); addLightFx(e.x, e.y, 6, '255,200,120', 1, .5);
       addFx({ k: 'ring', x: e.x, y: e.y, r0: .4, r1: 2.2, dur: .35, col: '#ffd9a0' });
-      for (let i = 0; i < A.n; i++) G.hz.push({ kind: 'wave', late: i > 0, x: e.x, y: e.y, r: .6, t: -i * (A.gapT || .55), spd: A.speed, max: 15, dmg, src: e, gap: A.gap * Math.PI / 180, gapA: e.gapA + i * 1.9, wind: 0 });
-      if (A.echoAt) for (let i = 0; i < A.echoAt; i++) { const a = rand(0, TAU), r = i ? rand(1.5, 3.5) : 0; addHazard(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 1.5, 1.2 + i * .25, dmg, 'echo', e); }
+      const grp = { hit: false };   // 한 번 울린 종의 고리는 한 번만 맞음 (맞은 뒤 남은 고리는 통과)
+      for (let i = 0; i < A.n; i++) G.hz.push({ kind: 'wave', grp, late: i > 0, x: e.x, y: e.y, r: .6, t: -i * (A.gapT || .55), spd: A.speed, max: 15, dmg, src: e, gap: A.gap * Math.PI / 180, gapA: e.gapA + i * 1.9, wind: 0 });
+      if (A.echoAt) for (let i = 0; i < A.echoAt; i++) { const a = rand(0, TAU), r = i ? rand(1.5, 3.5) : 0; addHazard(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 1.5, 1.7 + i * .35, dmg, 'echo', e); }
       return;
     }
     case 'fissure': {   // 고르반: 도끼로 땅을 찍어 앞으로 갈라져 나가는 균열 (fan: 부채꼴 갈래 수)
@@ -1145,9 +1146,9 @@ function waveTick(h, dt) {
   if (!h.go) { h.go = true; if (h.late) sfx('echo', h); }
   h.r += h.spd * dt;
   const p = G.p, d = dist(h, p);
-  if (h.hit || p.st === 'dead' || Math.abs(d - h.r) > .45) return;
+  if (h.hit || (h.grp && h.grp.hit) || p.st === 'dead' || Math.abs(d - h.r) > .45) return;
   if (h.gap && Math.abs(angDiff(h.gapA, angTo(h, p))) < h.gap / 2) return;
-  h.hit = true; resolvePlayerHit(h, h.dmg, 0, null);
+  h.hit = true; if (resolvePlayerHit(h, h.dmg, 0, null) === 'hit' && h.grp) h.grp.hit = true;
 }
 // 종에 갇힘: 잠깐 움직이지 못하고 울림 피해를 받음
 function trapPlayer(e, dur, dmg) {

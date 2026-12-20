@@ -231,7 +231,7 @@ function drawGround() {
     }
     if (h.kind === 'wave') {   // 퍼지는 종소리 고리: 두꺼운 띠, 틈은 비움
       if (h.t < 0) continue;
-      const a = clamp(1 - (h.r - 9) / 6, 0, 1), g = h.gap;
+      const a = clamp(1 - (h.r - 9) / 6, 0, 1) * (h.grp && h.grp.hit ? .3 : 1), g = h.gap;   // 이미 한 번 맞았으면 남은 고리는 흐리게 (통과)
       ctx.save(); ctx.translate(h.x, h.y);
       const arc = () => { ctx.beginPath(); if (g) ctx.arc(0, 0, h.r, h.gapA + g / 2, h.gapA - g / 2 + TAU); else ctx.arc(0, 0, h.r, 0, TAU); };
       ctx.strokeStyle = `rgba(255,59,74,${.22 * a})`; ctx.lineWidth = .9; arc(); ctx.stroke();
