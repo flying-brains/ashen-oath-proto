@@ -81,7 +81,7 @@ const ETYPES = {
           { k: 'toll', n: 2, speed: 7, gap: 90, gapT: .7, wind: .95, dmg: 24, par: 0, cd: 2.2, w: 1.2, echoAt: 2, rest: .9 },
           { k: 'cone', r: 3.4, arc: 70, wind: .7, dmg: 26, par: 1, lunge: .9, echo: 1.1, cd: 1.8, w: 1.1, rmax: 3.6 },
           { k: 'leap', r: 2.6, wind: 1.05, dmg: 22, par: 0, cd: 2.2, w: 1.4, rmin: 4, trap: 1.3, after: 1 }] } },
-  witch: { name: '재의 마녀 이셀', boss: 1, elite: 1, scale: 1.5, hp: 2300, brk: 400, spd: 2.2, r: .6, role: 'b', ranged: 1,
+  witch: { name: '재의 마녀 이셀', boss: 1, elite: 1, scale: 1.5, hp: 2300, brk: 400, spd: 2.2, r: .6, role: 'b', ranged: 1, dmgK: 1.35,   // 피해 ×1.35
     atk: [{ k: 'volley', n: 3, spread: 30, speed: 9, wind: .85, dmg: 17, par: 1, cd: 1.8, w: 2 },
           { k: 'mark', r: 1.6, n: 5, wind: 1.0, delay: 1.1, dmg: 24, par: 0, cd: 2.6, w: 1.4 },
           { k: 'blink', wind: .45, cd: .4, near: 3.2 },
@@ -112,19 +112,23 @@ const ETYPES = {
           { k: 'cone', r: 2, arc: 100, wind: .45, dmg: 20, par: 1, cd: 1.1, w: 0, kick: 1 },
           { k: 'summon', sum: ['archer', 'hound'], wind: 1.0, cd: 3, w: .5, max: 3 }] } },
   // 꺼진 화로의 짐승: 땅속으로 숨어 그림자로 쫓아와 솟구침, 꼬리 휩쓸기, 화로 숨결, 불기둥(남는 불 장판), 식은 껍질(피해 감소)
-  varkus: { name: '꺼진 화로의 짐승 바르쿠스', boss: 1, elite: 1, scale: 2.0, hp: 2300, brk: 420, spd: 2.6, r: 1.0, role: 'b',
+  varkus: { name: '꺼진 화로의 짐승 바르쿠스', boss: 1, elite: 1, scale: 2.0, hp: 2300, brk: 420, spd: 2.6, r: 1.0, role: 'b', hug: 2,   // 2초 넘게 붙어 있으면 몸을 털어 밀쳐냄
     atk: [{ k: 'cone', r: 2.6, arc: 120, wind: .65, dmg: 20, par: 1, cd: 1.6, combo: 2, w: 2, rmax: 2.4, fin: { k: 'circle', r: 2.9, wind: .8, dmg: 28, par: 0 } },
           { k: 'tail', r: 3.4, arc: 200, wind: .8, dmg: 24, par: 1, cd: 2, w: 1.3, rmax: 3.2 },
           { k: 'breath', r: 6.8, arc: 34, wind: 1.0, dmg: 30, par: 0, cd: 2.4, w: 1.2, rmin: 2.2, rmax: 7.5 },
           { k: 'burrow', wind: .65, track: 2.1, chase: 4.6, pause: .7, r: 2.6, dmg: 32, par: 0, cd: 2.4, w: 1.2, rmin: 4 },
           { k: 'vent', n: 4, r: 1.3, delay: 1.2, burn: 6, wind: .85, dmg: 26, par: 0, cd: 2.6, w: .9 },
-          { k: 'shell', dur: 6, wind: .75, cd: .8, w: .6 }],
+          { k: 'shell', dur: 6, wind: .75, cd: .8, w: .6 },
+          // 몸털기: 화로 열기를 터뜨려 밀쳐낸 뒤 곧바로 숨결
+          { k: 'shove', r: 3.2, wind: .6, dmg: 16, par: 0, push: 24, cd: 2, w: 1, rmax: 2.6, then: [{ k: 'breath', r: 6.8, arc: 40, wind: .75, dmg: 30, par: 0, cd: 2.2 }] }],
     p2: { at: .5, msg: '다시 타오름', spd: 1.2, rec: .35, trail: 1, atk: [
           { k: 'cone', r: 2.7, arc: 130, wind: .55, dmg: 21, par: 1, cd: 1.4, combo: 3, w: 2, rmax: 2.4, fin: { k: 'circle', r: 3.1, wind: .75, dmg: 30, par: 0 } },
           { k: 'tail', r: 3.6, arc: 220, wind: .7, dmg: 26, par: 1, cd: 1.8, w: 1.3, rmax: 3.4 },
           { k: 'breath', r: 7.4, arc: 38, wind: .9, dmg: 32, par: 0, cd: 2.2, w: 1.2, rmin: 2.2, rmax: 8, burn: 1 },
           { k: 'burrow', wind: .55, track: 2.3, chase: 5, pause: .65, r: 2.8, dmg: 34, par: 0, cd: 2.2, w: 1.4, rmin: 3.5, ring: 7 },
-          { k: 'vent', n: 6, r: 1.35, delay: 1.1, burn: 7, wind: .8, dmg: 28, par: 0, cd: 2.4, w: 1 }] } },
+          { k: 'vent', n: 6, r: 1.35, delay: 1.1, burn: 7, wind: .8, dmg: 28, par: 0, cd: 2.4, w: 1 },
+          { k: 'shove', r: 3.5, wind: .5, dmg: 18, par: 0, push: 26, cd: 1.8, w: 1.2, rmax: 2.8, burn: 1,
+            then: [{ k: 'breath', r: 7.4, arc: 42, wind: .65, dmg: 32, par: 0, cd: 2, burn: 1 }, { k: 'burrow', wind: .45, track: 1.6, chase: 5, pause: .6, r: 2.8, dmg: 34, par: 0, cd: 2.2, ring: 7 }] }] } },
   // 맹세의 두 증인: 둘을 동시에 상대. 하나가 붕괴하면 다른 하나가 지키러 달려옴. 하나가 쓰러지면 남은 쪽이 상대 무기까지 들고(solo), 쓰러진 쪽은 잠시 뒤 되살아남
   kail: { name: '맹세의 증인 카일', boss: 1, elite: 1, guard: 1, twin: 'sera', scale: 1.7, hp: 1500, brk: 340, spd: 2.4, r: .75, role: 'b',
     atk: [{ k: 'cone', r: 2.3, arc: 110, wind: .6, dmg: 20, par: 1, cd: 1.7, combo: 2, w: 2, rmax: 2.2 },
@@ -144,7 +148,7 @@ const ETYPES = {
           { k: 'cone', r: 3.1, arc: 50, wind: .45, dmg: 17, par: 1, cd: 1.3, combo: 4, w: 2, rmax: 2.9 },
           { k: 'line', r: 7, wind: .7, dmg: 26, par: 1, cd: 1.9, combo: 2, w: 1.4, rmin: 3, rmax: 7.5 },
           { k: 'spears', n: 10, r: 1.15, delay: .95, wind: .8, dmg: 24, par: 0, cd: 2.4, w: 1.2 }] } },
-  oath: { name: '맹세를 깬 자', boss: 1, elite: 1, scale: 1.75, hp: 2720, brk: 460, spd: 3.0, r: .8, role: 'b', dmgK: 1.3, parN: 2,   // 최종 보스: 피해 ×1.3, 패링 2번에 경직
+  oath: { name: '맹세를 깬 자', boss: 1, elite: 1, scale: 1.75, hp: 3128, brk: 460, spd: 3.0, r: .8, role: 'b', dmgK: 1.3, parN: 2, cdK: .65, rec: .28,   // 최종 보스: 피해 ×1.3, 패링 2번에 경직, 공격 간격 ×0.65
     atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .5, dmg: 19, par: 1, cd: 1.3, combo: 3, w: 2.4, rmax: 2.4 },
           { k: 'line', r: 6, wind: .85, dmg: 32, par: 0, cd: 1.8, w: 1.2, rmin: 2.5 },
           { k: 'leap', r: 2.8, wind: 1.05, dmg: 34, par: 0, cd: 2.2, w: 1, rmin: 4.5 },
@@ -153,7 +157,7 @@ const ETYPES = {
           // 밀치기: 충격파로 멀리 밀어낸 뒤 곧바로 내려찍기(빨강) 또는 돌진(노랑)으로 쫓아옴
           { k: 'shove', r: 3.2, wind: .7, dmg: 12, par: 0, push: 30, cd: 2.4, w: 1.1, rmax: 2.8,
             then: [{ k: 'leap', r: 2.8, wind: .95, dmg: 32, par: 0, cd: 2 }, { k: 'line', r: 8, wind: .75, dmg: 28, par: 1, cd: 2 }] }],
-    p2: { at: .55, msg: '꺼지지 않는 맹세', spd: 1.15, rec: .3, atk: [
+    p2: { at: .7, msg: '꺼지지 않는 맹세', spd: 1.15, rec: .2, atk: [
           { k: 'cone', r: 2.6, arc: 120, wind: .45, dmg: 18, par: 1, cd: 1.2, combo: 4, w: 2.4, rmax: 2.4, fin: { k: 'circle', r: 3.2, wind: .8, dmg: 34, par: 0 } },
           { k: 'line', r: 7, wind: .75, dmg: 34, par: 0, cd: 1.6, w: 1.3, combo: 2 },   // 2단 돌진: 붙어 있어도 씀
           { k: 'ward', dur: 4.5, wind: .8, cd: .6, w: .5 },   // 불멸의 맹세: 잠시 모든 피해 무효, 그동안 더 빨라짐
@@ -883,7 +887,7 @@ function spawnEnemy(type, near) {
   const hp = Math.round(T.hp * (T.boss ? (bk ? bk.hp : 1) : A.hp * ((G.W && G.W.hpK) || 1))), brk = Math.round(T.brk * (bk ? bk.brk : 1));
   G.en.push({ id: ++eid, type, T, x, y, hp, maxHp: hp, brk, maxBrk: brk, st: 'spawn', t: 0, cd: rand(.6, 1.6),
     face: angTo({ x, y }, p), atk: null, tok: null, kx: 0, ky: 0, flash: 0, orbit: Math.random() < .5 ? 1 : -1, lastHit: -9, walk: rand(0, 9), held: 0,
-    dmgMul: T.boss ? (bk ? bk.dmg : 1) * (T.dmgK || 1) : A.dmg, cdMul: T.boss ? (bk ? bk.cd : 1) : A.cd, atks: T.atk, bdur: 4, z: 0, minion: !!near });
+    dmgMul: T.boss ? (bk ? bk.dmg : 1) * (T.dmgK || 1) : A.dmg, cdMul: T.boss ? (bk ? bk.cd : 1) * (T.cdK || 1) : A.cd, atks: T.atk, bdur: 4, z: 0, minion: !!near });
   burst(x, y, 16, '#ff7a3a', 2, 5); if (!T.boss) sfx('spawn', { x, y });
   if (T.boss) { G.en[G.en.length - 1].cd = 1.6; addLightFx(x, y, 6, '255,120,60', 1, 1); shake(5); }
 }
@@ -912,6 +916,11 @@ function bossThink(e, d, a, dt) {
   if (bl && d < bl.near && e.bcd <= 0 && e.cd <= .3) { e.bcd = bl.k === 'hop' ? 3.5 : 4.5; e.next = null; startWind(e, bl); return; }
   const kick = e.atks.find(A => A.kick);
   if (kick && d < 2.2 && e.cd <= 0) { e.next = null; startWind(e, kick); return; }   // 궁수장: 붙어 있고 뒤로 뛸 수 없으면 발차기
+  if (T.hug) {   // 바르쿠스: 오래 붙어 있으면 대기 시간을 끊고 몸털기
+    e.hug = d < 3 ? (e.hug || 0) + dt : Math.max(0, (e.hug || 0) - dt * 2);
+    const S = e.atks.find(A => A.k === 'shove');
+    if (S && e.hug > T.hug && e.cd < 1.2) { e.hug = 0; e.next = null; startWind(e, S); return; }
+  }
   if (!e.next) { e.next = pickAtk(e, d); e.held = 0; }
   const A = e.next, ready = e.cd <= 0; e.held += dt;
   if (T.ranged) {
@@ -998,10 +1007,10 @@ function updateEnemy(e, dt) {
           if (e.combo === 1 && A.fin) { e.atk = A.fin; e.t = 0; } else e.t = A.wind * .3;
         } else if (A.then) {                             // 밀치기 뒤 추격: 멀리 있으면 내려찍기, 돌진 사거리 안이면 둘 중 하나
           const L = A.then.find(x => x.k === 'line'), J = A.then.find(x => x.k === 'leap');
-          startWind(e, !L || dist(e, p) > L.r - 1 || Math.random() < .5 ? J : L);
+          startWind(e, L && J ? (dist(e, p) > L.r - 1 || Math.random() < .5 ? J : L) : A.then[Math.floor(Math.random() * A.then.length)]);
         } else {
           const base = e.atks.includes(A) ? A : e.atks.find(x => x.fin === A) || A;
-          e.st = 'recover'; e.t = 0; e.rec = A.k === 'blink' ? .15 : A.rest || e.rec0 || (T.boss ? .45 : .55); e.recK = A.k; e.atk = null; releaseTok(e);
+          e.st = 'recover'; e.t = 0; e.rec = A.k === 'blink' ? .15 : A.rest || e.rec0 || T.rec || (T.boss ? .45 : .55); e.recK = A.k; e.atk = null; releaseTok(e);
           if (A.k === 'breath') e.rec = Math.max(e.rec, .7);
           e.cd = (base.cd || 1) * rand(.8, 1.2) * (e.cdMul || 1);
           if (A.k === 'summon') e.sumCd = 12;
@@ -1200,7 +1209,7 @@ function strike(e, A) {
       }
       return;
     }
-    case 'shove': {     // 맹세를 깬 자: 대검을 내리쳐 충격파 → 맞으면 멀리 튕겨 나감 (추격은 바람 끝에서 이어짐)
+    case 'shove': {     // 맹세를 깬 자·바르쿠스: 내리쳐 충격파 → 맞으면 멀리 튕겨 나감 (추격은 바람 끝에서 이어짐)
       shake(7); burst(e.x, e.y, 30, '#ffb35a', 6, 7); burst(e.x, e.y, 16, '#a89a8c', 4, 4); decal(e.x, e.y, 'crack', 1.6);
       addFx({ k: 'ring', x: e.x, y: e.y, r0: .6, r1: A.r + .6, dur: .3, col: '#ff8a5a' }); addFx({ k: 'ring', x: e.x, y: e.y, r0: .3, r1: A.r * .7, dur: .4, col: '#ffe7a0' });
       addLightFx(e.x, e.y, 5, '255,140,70', 1, .4); sfx('slam', e, 1.6); sfx('boom', e, .7);
@@ -1208,6 +1217,7 @@ function strike(e, A) {
         const a = dist(e, p) > .1 ? angTo(e, p) : e.face; p.kx = Math.cos(a) * A.push; p.ky = Math.sin(a) * A.push; hitstop(.06);
         addText(p.x, p.y, '밀려남', '#ff9a6a');
       }
+      if (A.burn) for (let i = 0; i < 5; i++) { const b = i / 5 * TAU + rand(-.3, .3); addBurn(e.x + Math.cos(b) * 2.1, e.y + Math.sin(b) * 2.1, .85, 4, e); }   // 바르쿠스 2페이즈: 둘레에 불이 남음
       return;
     }
     case 'ward': {      // 맹세를 깬 자 2페이즈: 불멸의 맹세 — 잠시 무적, 그동안 빨라짐
