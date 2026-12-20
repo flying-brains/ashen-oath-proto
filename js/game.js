@@ -376,10 +376,23 @@ function releaseAttack() {
     p.chargeLv = 0;
   }
 }
+const parryWin = () => .25 + .07 * pk('parry');
 function parryWindow() {
   const p = G.p;
-  const win = .25 + .07 * pk('parry');
-  for (const e of G.en) if (e.st === 'wind' && e.atk.par && !e.atk.proj && e.atk.wind - e.t <= win && inArea(e, e.atk, p, .4)) return true;
+  const win = parryWin();
+  for (const e of G.en) {
+    if (e.st !== 'wind' || !e.atk.par) continue;
+    const A = e.atk, left = A.wind - e.t;
+    if (A.proj || A.k === 'volley' || A.k === 'snipe') {   // 쏘기 직전: 쏘는 순간까지 + 날아오는 시간이 판정 안이면 미리 패링 (바로 앞에서도 받아칠 수 있게)
+      const d = dist(e, p), sp = A.proj ? 12 : A.speed, ang = angTo(e, p);
+      const n = A.k === 'volley' ? A.n : 1, spr = (A.spread || 0) * Math.PI / 180;
+      let aim = false;
+      for (let i = 0; i < n && !aim; i++) { const da = angDiff(e.face + (n > 1 ? (i / (n - 1) - .5) * spr : 0), ang); aim = Math.abs(Math.sin(da)) * d < .8 && Math.cos(da) > 0; }
+      if (aim && left + Math.max(0, d - .6) / sp <= win) return true;
+      continue;
+    }
+    if (left <= win && inArea(e, A, p, .4)) return true;
+  }
   for (const b of G.proj) {
     if (b.friendly || !b.par) continue;
     const dx = p.x - b.x, dy = p.y - b.y, sp = Math.hypot(b.vx, b.vy), along = (dx * b.vx + dy * b.vy) / sp;
@@ -600,7 +613,7 @@ function updatePlayer(dt) {
       if (p.t >= .4) p.st = 'idle';
       break;
     }
-    case 'parry': if (p.t >= .3) p.st = 'idle'; break;
+    case 'parry': if (p.t >= Math.max(.3, parryWin() + .06)) p.st = 'idle'; break;
     case 'riposte': if (p.t >= .3) p.st = 'idle'; break;   // 패링 성공 후 되받아 베는 동작 (0.12초부터 공격·회피로 끊을 수 있음)
     case 'hurt': if (p.t >= .3) p.st = 'idle'; break;
     case 'exec': {
@@ -1061,9 +1074,13 @@ function startPull(e) {
     releaseTok(q); q.next = null; q.face = angTo(q, { x: tx, y: ty }); startWind(q, q.T.assist); addText(q.x, q.y, '합격', '#ffd23f');
   }
 }
+function segDist(p, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy, k = L ? clamp(((p.x - x0) * dx + (p.y - y0) * dy) / L, 0, 1) : 0;
+  return Math.hypot(p.x - (x0 + dx * k), p.y - (y0 + dy * k));
+}
 function shoot(e, ang, spd, dmg, par, kind) {
   const c = Math.cos(ang), s = Math.sin(ang);
-  G.proj.push({ x: e.x + c * .6, y: e.y + s * .6, vx: c * spd, vy: s * spd, life: kind === 'arrow' ? 1.1 : 2.6, dmg, src: e, friendly: false, checked: false, par, kind });
+  G.proj.push({ ox: e.x, oy: e.y, x: e.x + c * .6, y: e.y + s * .6, vx: c * spd, vy: s * spd, life: kind === 'arrow' ? 1.1 : 2.6, dmg, src: e, friendly: false, checked: false, par, kind });
 }
 function fireRing(e, n, spd, dmg, par) { const o = rand(0, TAU); for (let i = 0; i < n; i++) shoot(e, o + i / n * TAU, spd, dmg, par, 'fire'); sfx('fire', e); }
 function strike(e, A) {
@@ -1244,6 +1261,7 @@ function strike(e, A) {
 function updateProj(dt) {
   const p = G.p;
   for (const b of G.proj) {
+    const ox = b.ox ?? b.x, oy = b.oy ?? b.y; b.ox = b.oy = undefined;   // 이번 프레임 출발점 (갓 쏜 탄은 쏜 적의 몸 중심)
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (Math.abs(b.x) > ARENA + 2 || Math.abs(b.y) > ARENA + 2) b.life = 0;
     if (b.friendly) {
@@ -1252,7 +1270,7 @@ function updateProj(dt) {
         dealDamage(e, b.dmg, b.brk ?? 20, { kb: b.pierce ? 1.5 : 3, mom: 0, nocrit: 1 });
         if (b.pierce) b.hit.add(e); else { b.life = 0; break; }
       }
-    } else if (!b.checked && !(b.grp && b.grp.hit) && dist(b, p) < (b.kind === 'fire' ? .6 : b.kind === 'net' ? .75 : .55)) {
+    } else if (!b.checked && !(b.grp && b.grp.hit) && segDist(p, ox, oy, b.x, b.y) < (b.kind === 'fire' ? .6 : b.kind === 'net' ? .75 : .55)) {   // 지나온 선분으로 판정: 빠른 탄이 한 프레임에 몸을 건너뛰지 않게
       b.checked = true;
       const r = resolvePlayerHit(b, b.dmg, b.par, b);
       if (r === 'hit' && b.trap) trapPlayer(b.src, b.trap, b.dmg * 2, 'net');
