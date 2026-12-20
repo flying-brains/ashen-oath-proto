@@ -161,7 +161,7 @@ function openMap() {
     g.appendChild(mk('circle', { r: r + 8, class: 'hit' }));
     g.appendChild(mk('circle', { r: r + 3, class: 'bg', style: `stroke:${N.col}` }));
     g.appendChild(mk('image', { href: `assets/map-${o.k}.webp`, x: -ir, y: -ir, width: ir * 2, height: ir * 2, class: 'ic' }));
-    const c = mk('text', { class: 'c', dy: r + 16 }); c.textContent = N.n; g.appendChild(c);
+    const c = mk('text', { class: 'c', dy: r + 16 }); c.textContent = ashOnly(o) ? '전투 · 재만' : N.n; g.appendChild(c);
     if (reach.includes(o.id)) {
       const go = () => { sfx('ui'); enterNode(o); };
       g.addEventListener('click', go); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(); });
@@ -233,10 +233,12 @@ function waveDone() {
     openPerks(() => { R.act++; R.pos = null; R.done = []; R.inNode = null; saveRun(); openStory(R.act); }, `${ACTS[R.act].sub} 보스 격파 · 재 +70`, null, true);
     return;
   }
-  const ash = k === 'ghost' ? 50 : k === 'elite' ? 45 + Math.floor(Math.random() * 10) : 16 + Math.floor(Math.random() * 10);
+  const node = R.pos && runMap().all[R.pos], dry = k === 'fight' && node && ashOnly(node);   // 재만 주는 전투
+  const ash = k === 'ghost' ? 50 : k === 'elite' ? 45 + Math.floor(Math.random() * 10) : dry ? 38 + Math.floor(Math.random() * 10) : 16 + Math.floor(Math.random() * 10);
   gainAsh(ash);
   const sub = `${W.elite ? '정예' : '전투'} 승리 · 재 +${ash}`;
-  if (k === 'elite' || k === 'ghost') openPerks(() => openPerks(nodeDone, '정예 보상 · 두 번째 각인'), sub + ' · 각인 2개', null, true);
+  if (dry) { showBanner(`재 +${ash}`, '이 전투는 각인 없이 재만 남겼습니다'); sfx('ui'); setTimeout(nodeDone, 1300); return; }
+  if (k === 'elite' || k === 'ghost') openPerks(nodeDone, sub + ' · 대가 각인도 나옴', null, true);   // 정예: 각인 1개 (대가 각인 포함)
   else openPerks(nodeDone, sub);
 }
 // 각인 선택. 건너뛰면 재 +20
@@ -260,7 +262,7 @@ function openPerks(done, sub, list, rare) {
 }
 function perkText() {
   const L = [...PERKS, ...Object.values(OATHS)].filter(P => pk(P.id)).map(P => P.max > 1 ? `${P.name} ${pk(P.id)}` : P.name);
-  const T = Object.entries(TAGS).map(([t, v]) => `${v.n} ${Math.min(3, tagCount(t))}/3`).join(' · ');
+  const T = Object.entries(TAGS).map(([t, v]) => `${v.n} ${Math.min(OATH_NEED, tagCount(t))}/${OATH_NEED}`).join(' · ');
   return (L.length ? '각인: ' + L.join(' · ') : '아직 각인이 없습니다') + '  |  계열 ' + T;
 }
 
@@ -301,10 +303,11 @@ function openRest() {
 }
 function openShop() {
   const stock = () => rollPerks(3).filter(P => !P.oath).map(P => ({ P, sold: false }));
-  let offers = stock(), healed = false;
-  openChoice('상점', '재를 받고 물건을 파는 떠돌이 상인. "골라 보게."', () => [
-    ...offers.map(o => ({ n: o.P.name, d: o.P.desc, tag: o.P.tag, cost: 55, sold: o.sold, ok: () => pk(o.P.id) < o.P.max,
-      fn: () => { applyPerk(o.P.id); o.sold = true; sfx('perk'); return 'stay'; } })),
+  let offers = stock(), healed = false, bought = 0;
+  const price = shopPrice(), LIMIT = 2;   // 각인은 상점마다 2개까지, 막이 지날수록 비쌈
+  openChoice('상점', '재를 받고 물건을 파는 떠돌이 상인. "각인은 한 사람에게 두 개까지만 내주지."', () => [
+    ...offers.map(o => ({ n: o.P.name, d: o.P.desc, tag: o.P.tag, cost: price, sold: o.sold, ok: () => bought < LIMIT && pk(o.P.id) < o.P.max,
+      fn: () => { applyPerk(o.P.id); o.sold = true; bought++; sfx('perk'); return 'stay'; } })),
     { n: '포션', d: `포션 +1 (지금 ${G.p.potions}개, 최대 6)`, cost: 30, ok: () => G.p.potions < 6, fn: () => { G.p.potions++; return 'stay'; } },
     { n: '치료', d: '체력 35% 회복 (한 번)', cost: 40, sold: healed, ok: () => G.p.hp < G.p.maxHp, fn: () => { G.p.hp = Math.min(G.p.maxHp, G.p.hp + G.p.maxHp * .35); healed = true; return 'stay'; } },
     { n: '다시 진열', d: '팔지 않은 각인을 새로 바꿈', cost: 15, fn: () => { const keep = offers.filter(o => o.sold); offers = keep.concat(stock().filter(o => !keep.some(k => k.P.id === o.P.id)).slice(0, 3 - keep.length)); return 'stay'; } },

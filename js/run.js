@@ -108,7 +108,8 @@ const TAGS = {
   parry: { n: '패링', col: '#ffe7a0' }, dodge: { n: '회피', col: '#9fd4ff' },
   exec: { n: '처형', col: '#ff8a6a' }, mom: { n: '기세', col: '#ffb35a' },
 };
-// 한 계열에서 서로 다른 각인 3개를 모으면 그 계열의 맹세가 다음 선택지에 나옴
+// 한 계열에서 서로 다른 각인 OATH_NEED개를 모으면 그 계열의 맹세가 다음 선택지에 나옴
+const OATH_NEED = 4;
 const OATHS = {
   parry: { id: 'oath_parry', name: '불굴의 맹세', desc: '패링에 성공하면 1.5초 동안 피해 무효, 다음 공격 3번이 치명타', max: 1, tag: 'parry', oath: 1 },
   dodge: { id: 'oath_dodge', name: '잔영의 맹세', desc: '완벽 회피하면 그 자리에 잔영이 남아 주변을 3번 벰', max: 1, tag: 'dodge', oath: 1 },
@@ -117,7 +118,7 @@ const OATHS = {
 };
 const perkDef = id => PERKS.find(P => P.id === id) || Object.values(OATHS).find(P => P.id === id);
 const tagCount = tag => PERKS.filter(P => P.tag === tag && pk(P.id)).length;
-const oathReady = () => Object.entries(OATHS).filter(([t, O]) => tagCount(t) >= 3 && !pk(O.id)).map(([, O]) => O);
+const oathReady = () => Object.entries(OATHS).filter(([t, O]) => tagCount(t) >= OATH_NEED && !pk(O.id)).map(([, O]) => O);
 // 각인 3장: 맹세가 준비됐으면 한 장은 맹세. 이미 고른 계열은 더 자주 나옴
 // 형태 각인은 스킬마다 하나 · 대가 각인(rare)은 정예·보스 보상에서만 · 맹세 말고 고른 것 중 하나는 플레이 방식을 바꾸는 각인(act)
 function rollPerks(n = 3, exclude = [], rare = false) {
@@ -137,8 +138,8 @@ function perkLabel(P) {
   const lv = P.max > 1 ? `${pk(P.id) + 1} / ${P.max}단계` : '고유';
   if (P.oath) return `${TAGS[P.tag].n} 계열 완성 · 맹세`;
   if (P.rare) return '희귀 · 대가';
-  if (P.sk !== undefined) return `${TAGS[P.tag].n} ${Math.min(3, tagCount(P.tag) + 1)}/3 · 형태: ${SKILL_SHORT[P.sk][0]} 대체`;
-  return P.tag ? `${TAGS[P.tag].n} ${Math.min(3, tagCount(P.tag) + (pk(P.id) ? 0 : 1))}/3 · ${lv}` : `일반 · ${lv}`;
+  if (P.sk !== undefined) return `${TAGS[P.tag].n} ${Math.min(OATH_NEED, tagCount(P.tag) + 1)}/${OATH_NEED} · 형태: ${SKILL_SHORT[P.sk][0]} 대체`;
+  return P.tag ? `${TAGS[P.tag].n} ${Math.min(OATH_NEED, tagCount(P.tag) + (pk(P.id) ? 0 : 1))}/${OATH_NEED} · ${lv}` : `일반 · ${lv}`;
 }
 
 // ---------- 판 상태 ----------
@@ -159,6 +160,12 @@ function loadRun() { try { const s = JSON.parse(localStorage.getItem(RUN_KEY) ||
 function saveRun() { try { localStorage.setItem(RUN_KEY, JSON.stringify(runSnapshot())); } catch (e) { } }
 function clearRun() { try { localStorage.removeItem(RUN_KEY); localStorage.removeItem('ashen-oath-run'); } catch (e) { } }
 function gainAsh(v) { G.run.ash += v; }
+// 일반 전투 중 일부는 각인 없이 재만 줌 (막 첫 칸은 언제나 각인). 시드로 정해져 지도에 미리 표시됨
+const ASH_ONLY = .45;
+const hash01 = (...v) => { let h = 2166136261; for (const x of v) { h = Math.imul(h ^ (x >>> 0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; } return (h >>> 0) / 4294967296; };   // 이웃한 칸끼리도 고르게 섞이는 해시
+const ashOnly = node => node.k === 'fight' && node.c > 0 && hash01(G.run.seed, G.run.act, node.c, node.i, 77) < ASH_ONLY;
+// 상점 각인 값: 막이 지날수록 비싸짐
+const shopPrice = () => [55, 80, 105][G.run.act] || 105;
 function nodeEncounter(node) {
   const R = G.run;
   if (node.k === 'boss') {
