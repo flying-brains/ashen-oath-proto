@@ -168,7 +168,7 @@ function loadRun() { try { const s = JSON.parse(localStorage.getItem(RUN_KEY) ||
 function saveRun() { try { localStorage.setItem(RUN_KEY, JSON.stringify(runSnapshot())); } catch (e) { } }
 function clearRun() { try { localStorage.removeItem(RUN_KEY); localStorage.removeItem('ashen-oath-run'); } catch (e) { } }
 function gainAsh(v) { G.run.ash += v; }
-// 일반 전투 중 일부는 각인 없이 재만 줌 (막 첫 칸은 언제나 각인). 시드로 정해져 지도에 미리 표시됨
+// 일반 전투 중 일부는 각인 없이 재만 줌 (막 첫 칸은 언제나 각인). 지도에는 표시하지 않음. 시드로 정해져 다시 불러와도 바뀌지 않음
 const ASH_ONLY = .45;
 const hash01 = (...v) => { let h = 2166136261; for (const x of v) { h = Math.imul(h ^ (x >>> 0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; } return (h >>> 0) / 4294967296; };   // 이웃한 칸끼리도 고르게 섞이는 해시
 const ashOnly = node => node.k === 'fight' && node.c > 0 && hash01(G.run.seed, G.run.act, node.c, node.i, 77) < ASH_ONLY;

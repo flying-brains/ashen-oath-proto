@@ -161,7 +161,7 @@ function openMap() {
     g.appendChild(mk('circle', { r: r + 8, class: 'hit' }));
     g.appendChild(mk('circle', { r: r + 3, class: 'bg', style: `stroke:${N.col}` }));
     g.appendChild(mk('image', { href: `assets/map-${o.k}.webp`, x: -ir, y: -ir, width: ir * 2, height: ir * 2, class: 'ic' }));
-    const c = mk('text', { class: 'c', dy: r + 16 }); c.textContent = ashOnly(o) ? '전투 · 재만' : N.n; g.appendChild(c);
+    const c = mk('text', { class: 'c', dy: r + 16 }); c.textContent = N.n; g.appendChild(c);   // 재만 주는 전투인지는 이겨야 알 수 있음
     if (reach.includes(o.id)) {
       const go = () => { sfx('ui'); enterNode(o); };
       g.addEventListener('click', go); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(); });
