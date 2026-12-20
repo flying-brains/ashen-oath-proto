@@ -432,7 +432,7 @@ function showEnd() {
   const box = $('stats'); box.textContent = '';
   for (const [k, v] of items) { const d = el('div'); d.append(el('b', null, v), el('span', null, k)); box.appendChild(d); }
   $('endP').textContent = perkText();
-  $('allB').textContent = '새 판 시작';
+  $('allB').textContent = '처음 화면으로';
   G.gaveUp = false;
   $('ov-end').classList.remove('hide');
 }
@@ -550,7 +550,7 @@ function start(data) {
   refreshTitle();
   $('startB').addEventListener('click', play);
   $('contB').addEventListener('click', continueRun);
-  $('allB').addEventListener('click', play);
+  $('allB').addEventListener('click', () => { sfx('ui'); goTitle(); });   // 판이 끝나면 처음 화면으로
   $('retryB').addEventListener('click', giveUp);
   $('stB').addEventListener('click', storyGo);
   $('resumeB').addEventListener('click', togglePause);
