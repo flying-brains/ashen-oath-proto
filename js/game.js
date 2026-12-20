@@ -62,12 +62,12 @@ const ETYPES = {
   // 잿빛 종지기: 종을 울려 퍼지는 파동 고리(굴러서 통과), 친 자리가 한 번 더 터지는 메아리, 종을 덮어씌워 가둠
   orden: { name: '잿빛 종지기 오르덴', boss: 1, elite: 1, scale: 1.85, hp: 1900, brk: 380, spd: 2.3, r: .85, role: 'b',
     atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .6, dmg: 17, par: 1, cd: 1.7, combo: 3, w: 2, rmax: 2.4, fin: { k: 'circle', r: 2.7, wind: .8, dmg: 28, par: 0, echo: 1.4 } },
-          { k: 'toll', n: 2, speed: 6, gap: 0, gapT: .7, wind: 1.05, dmg: 18, par: 0, cd: 2.4, w: 1.1, rest: 1.0 },
+          { k: 'toll', n: 1, speed: 6, gap: 0, gapT: .7, wind: 1.05, dmg: 22, par: 0, cd: 2.4, w: 1.1, rest: 1.0 },
           { k: 'cone', r: 3.2, arc: 70, wind: .8, dmg: 24, par: 1, lunge: .8, echo: 1.3, cd: 2, w: 1.1, rmax: 3.4 },
           { k: 'leap', r: 2.3, wind: 1.2, dmg: 20, par: 0, cd: 2.6, w: 1.3, rmin: 4.5, trap: 1.1 }],
     p2: { at: .5, msg: '깨진 종', spd: 1.15, rec: .35, atk: [
           { k: 'cone', r: 2.6, arc: 120, wind: .55, dmg: 18, par: 1, cd: 1.5, combo: 3, w: 2, rmax: 2.4, echo: 1.2, fin: { k: 'circle', r: 3, wind: .75, dmg: 30, par: 0, echo: 1.2 } },
-          { k: 'toll', n: 3, speed: 7, gap: 90, gapT: .7, wind: .95, dmg: 20, par: 0, cd: 2.2, w: 1.2, echoAt: 2, rest: .9 },
+          { k: 'toll', n: 2, speed: 7, gap: 90, gapT: .7, wind: .95, dmg: 24, par: 0, cd: 2.2, w: 1.2, echoAt: 2, rest: .9 },
           { k: 'cone', r: 3.4, arc: 70, wind: .7, dmg: 26, par: 1, lunge: .9, echo: 1.1, cd: 1.8, w: 1.1, rmax: 3.6 },
           { k: 'leap', r: 2.6, wind: 1.05, dmg: 22, par: 0, cd: 2.2, w: 1.4, rmin: 4, trap: 1.3, after: 1 }] } },
   witch: { name: '재의 마녀 이셀', boss: 1, elite: 1, scale: 1.5, hp: 2300, brk: 400, spd: 2.2, r: .6, role: 'b', ranged: 1,
