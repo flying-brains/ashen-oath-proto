@@ -209,6 +209,15 @@ function drawGround() {
       ctx.strokeStyle = `rgba(${col},${.45 + f * .45})`; ctx.lineWidth = .14;
       for (let i = 0; i < 3; i++) { const r = .9 + ((f * (1 + f * 2) + i / 3) % 1) * 3.4; ctx.beginPath(); if (g) ctx.arc(0, 0, r, ga + g / 2, ga - g / 2 + TAU); else ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); }
       if (g) { ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,240,200,.75)'; ctx.lineWidth = .07; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(Math.cos(ga + s * g / 2) * .9, Math.sin(ga + s * g / 2) * .9); ctx.lineTo(Math.cos(ga + s * g / 2) * 4.5, Math.sin(ga + s * g / 2) * 4.5); ctx.stroke(); } }
+    } else if (A.k === 'shove') {   // 밀치기: 빨간 원 + 바깥으로 향한 화살촉 (밀려나는 방향)
+      const R = A.r + .2;
+      sector(0, R, -Math.PI, Math.PI); ctx.fillStyle = `rgba(${col},.12)`; ctx.fill(); ctx.strokeStyle = `rgba(${col},.85)`; ctx.stroke();
+      sector(0, R * f, -Math.PI, Math.PI); ctx.fillStyle = `rgba(${col},${.25 + f * .25})`; ctx.fill();
+      ctx.setLineDash([]); ctx.strokeStyle = `rgba(255,170,120,${.45 + f * .5})`; ctx.lineWidth = .1;
+      for (let i = 0; i < 8; i++) {
+        const b = i / 8 * TAU, r = R * (.45 + ((G.t * 1.6 + i * .5) % 1) * .45), c = Math.cos(b), sn = Math.sin(b), w = .28;
+        ctx.beginPath(); ctx.moveTo(c * r - sn * w - c * w, sn * r + c * w - sn * w); ctx.lineTo(c * (r + w), sn * (r + w)); ctx.lineTo(c * r + sn * w - c * w, sn * r - c * w - sn * w); ctx.stroke();
+      }
     } else if (A.k === 'ring' || A.k === 'vent' || A.k === 'spears') {
       ctx.strokeStyle = `rgba(${col},${.5 + f * .4})`; ctx.lineWidth = .12;
       for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(0, 0, .8 + ((f + i * .5) % 1) * 2.6, 0, TAU); ctx.stroke(); }

@@ -149,7 +149,10 @@ const ETYPES = {
           { k: 'line', r: 6, wind: .85, dmg: 32, par: 0, cd: 1.8, w: 1.2, rmin: 2.5 },
           { k: 'leap', r: 2.8, wind: 1.05, dmg: 34, par: 0, cd: 2.2, w: 1, rmin: 4.5 },
           { k: 'volley', n: 5, spread: 50, speed: 10, wind: .7, dmg: 18, par: 1, cd: 1.8, w: .8, rmin: 4 },
-          { k: 'cross', waves: 2, r: 6.2, wind: .85, dmg: 28, par: 0, cd: 2.6, w: .9, rmax: 4 }],
+          { k: 'cross', waves: 2, r: 6.2, wind: .85, dmg: 28, par: 0, cd: 2.6, w: .9, rmax: 4 },
+          // 밀치기: 충격파로 멀리 밀어낸 뒤 곧바로 내려찍기(빨강) 또는 돌진(노랑)으로 쫓아옴
+          { k: 'shove', r: 3.2, wind: .7, dmg: 12, par: 0, push: 30, cd: 2.4, w: 1.1, rmax: 2.8,
+            then: [{ k: 'leap', r: 2.8, wind: .95, dmg: 32, par: 0, cd: 2 }, { k: 'line', r: 8, wind: .75, dmg: 28, par: 1, cd: 2 }] }],
     p2: { at: .55, msg: '꺼지지 않는 맹세', spd: 1.15, rec: .3, atk: [
           { k: 'cone', r: 2.6, arc: 120, wind: .45, dmg: 18, par: 1, cd: 1.2, combo: 4, w: 2.4, rmax: 2.4, fin: { k: 'circle', r: 3.2, wind: .8, dmg: 34, par: 0 } },
           { k: 'line', r: 7, wind: .75, dmg: 34, par: 0, cd: 1.6, w: 1.3, combo: 2 },   // 2단 돌진: 붙어 있어도 씀
@@ -157,7 +160,9 @@ const ETYPES = {
           { k: 'leap', r: 3, wind: .95, dmg: 36, par: 0, cd: 2, w: 1, rmin: 4, after: 1 },
           { k: 'ring', n: 16, speed: 7, wind: .9, dmg: 20, par: 1, cd: 2, w: .8 },
           { k: 'volley', n: 6, spread: 66, speed: 11, wind: .65, dmg: 17, par: 1, cd: 1.6, w: .8, rmin: 4 },
-          { k: 'cross', waves: 3, r: 7.2, wind: .75, dmg: 30, par: 0, cd: 2.3, w: 1, rmax: 4.5 }] } },
+          { k: 'cross', waves: 3, r: 7.2, wind: .75, dmg: 30, par: 0, cd: 2.3, w: 1, rmax: 4.5 },
+          { k: 'shove', r: 3.6, wind: .6, dmg: 14, par: 0, push: 32, cd: 2.2, w: 1.3, rmax: 3,
+            then: [{ k: 'leap', r: 3, wind: .9, dmg: 34, par: 0, cd: 1.8, after: 1 }, { k: 'line', r: 9, wind: .7, dmg: 30, par: 1, cd: 1.8, combo: 2 }] }] } },
 };
 
 // 3막 구성. 막마다 일반 웨이브 7 + 보스. g: 증원 묶음 (앞 묶음이 거의 정리되면 다음 묶음 등장)
@@ -321,7 +326,7 @@ function hbuzz(p) { if (G.buzzed) return; G.buzzed = true; buzz(p); }
 function releaseTok(e) { if (e.tok) { G.tokens[e.tok]--; e.tok = null; } }
 function inArea(e, A, p, m = 0) {
   const d = dist(e, p);
-  if (A.k === 'circle' || A.k === 'leap') return d <= A.r + .35 + m;
+  if (A.k === 'circle' || A.k === 'leap' || A.k === 'shove') return d <= A.r + .35 + m;
   if (A.k === 'line' && !A.proj) { const c = Math.cos(e.face), s = Math.sin(e.face), dx = p.x - e.x, dy = p.y - e.y, al = dx * c + dy * s; return al > -.4 && al < A.r + .4 + m && Math.abs(dy * c - dx * s) < .75 + m * .5; }
   if (A.k === 'cone') return d <= A.r + .35 + m && (d < .9 || Math.abs(angDiff(e.face, angTo(e, p))) <= A.arc / 2 * Math.PI / 180 + .15);
   return false;
@@ -978,6 +983,9 @@ function updateEnemy(e, dt) {
         if (e.st !== 'wind') return;                    // 반격·자폭 등으로 상태가 바뀐 경우
         if (--e.combo > 0) {                            // 연속 공격: 준비 시간을 줄여 다시
           if (e.combo === 1 && A.fin) { e.atk = A.fin; e.t = 0; } else e.t = A.wind * .3;
+        } else if (A.then) {                             // 밀치기 뒤 추격: 멀리 있으면 내려찍기, 돌진 사거리 안이면 둘 중 하나
+          const L = A.then.find(x => x.k === 'line'), J = A.then.find(x => x.k === 'leap');
+          startWind(e, !L || dist(e, p) > L.r - 1 || Math.random() < .5 ? J : L);
         } else {
           const base = e.atks.includes(A) ? A : e.atks.find(x => x.fin === A) || A;
           e.st = 'recover'; e.t = 0; e.rec = A.k === 'blink' ? .15 : A.rest || e.rec0 || (T.boss ? .45 : .55); e.recK = A.k; e.atk = null; releaseTok(e);
@@ -1172,6 +1180,16 @@ function strike(e, A) {
         if (i === 0) { const b = rand(0, TAU), r = rand(0, 1); x = p.x + Math.cos(b) * r; y = p.y + Math.sin(b) * r; }
         else do { x = rand(-ARENA + 1.5, ARENA - 1.5); y = rand(-ARENA + 1.5, ARENA - 1.5); } while (++tries < 20 && (Math.hypot(x - p.x, y - p.y) < 2.5 || G.hz.some(h => h.kind === 'burn' && Math.hypot(h.x - x, h.y - y) < 2)));
         addHazard(x, y, A.r, A.delay + i * .08, dmg, 'lava', e).burn = A.burn;
+      }
+      return;
+    }
+    case 'shove': {     // 맹세를 깬 자: 대검을 내리쳐 충격파 → 맞으면 멀리 튕겨 나감 (추격은 바람 끝에서 이어짐)
+      shake(7); burst(e.x, e.y, 30, '#ffb35a', 6, 7); burst(e.x, e.y, 16, '#a89a8c', 4, 4); decal(e.x, e.y, 'crack', 1.6);
+      addFx({ k: 'ring', x: e.x, y: e.y, r0: .6, r1: A.r + .6, dur: .3, col: '#ff8a5a' }); addFx({ k: 'ring', x: e.x, y: e.y, r0: .3, r1: A.r * .7, dur: .4, col: '#ffe7a0' });
+      addLightFx(e.x, e.y, 5, '255,140,70', 1, .4); sfx('slam', e, 1.6); sfx('boom', e, .7);
+      if (inArea(e, A, p) && resolvePlayerHit(e, dmg, 0, null) === 'hit') {
+        const a = dist(e, p) > .1 ? angTo(e, p) : e.face; p.kx = Math.cos(a) * A.push; p.ky = Math.sin(a) * A.push; hitstop(.06);
+        addText(p.x, p.y, '밀려남', '#ff9a6a');
       }
       return;
     }
