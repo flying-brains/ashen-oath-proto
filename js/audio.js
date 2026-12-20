@@ -550,25 +550,6 @@ function stinger(k) {
   if (k === 'reinf') { const r = deg2m(d) - 12; INS.brass(t, r, .35, 1.2, o); INS.brass(t + .22, r, .7, 1.2, o); }
 }
 
-// ---------- 주변음 (바람·불씨·먼 종소리) ----------
-const AMB = [
-  { ft: 'bandpass', f: 420, q: .6, v: .05, crk: .012 },                 // 1막 투기장: 바람
-  { ft: 'lowpass', f: 170, q: .7, v: .12, crk: .05 },                   // 2막 지하묘지: 낮은 울림, 불씨 튀는 소리
-  { ft: 'bandpass', f: 1300, q: .45, v: .035, crk: .006, chime: .004 }, // 3막 첨탑: 높은 바람, 먼 종
-];
-function ambUpdate(now) {
-  if (!AU.ambS) {
-    const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
-    AU.ambG = aGain(0, AU.sfx); AU.ambF = aFlt('bandpass', 400, .6, AU.ambG); s.connect(AU.ambF); s.start(); AU.ambS = s;
-  }
-  const m = G.mode, a = m === 'title' ? 0 : m === 'story' ? storyAct : G.act, C = AMB[Math.min(a, 2)] || AMB[0];
-  if (AU.amb !== C) { AU.amb = C; AU.ambF.type = C.ft; AU.ambF.Q.value = C.q; AU.ambT = 0; }
-  if (now > AU.ambT) {   // 바람이 일었다 잦아들게
-    AU.ambT = now + rand(1.2, 3);
-    const v = C.v * (m === 'end' ? 0 : paused ? .4 : 1) * rand(.6, 1.15);
-    AU.ambF.frequency.setTargetAtTime(C.f * rand(.75, 1.35), now, 1.2); AU.ambG.gain.setTargetAtTime(v, now, 1.2);
-  }
-}
 function mixUpdate(now) {
   const m = G.mode, dead = m === 'play' && G.p && G.p.st === 'dead';
   const mv = settings.musVol * .6 * (dead ? .2 : 1) * (paused ? .6 : 1);
@@ -579,15 +560,10 @@ function mixUpdate(now) {
 function audioTick() {
   if (!actx || actx.state !== 'running') return;
   const now = actx.currentTime;
-  if (!MU.want || ++AU.wt % 6 === 0) { MU.want = musWant(); mixUpdate(now); ambUpdate(now); }
+  if (!MU.want || ++AU.wt % 6 === 0) { MU.want = musWant(); mixUpdate(now); }
   const p = G.p, live = G.mode === 'play' && !paused && p && p.st !== 'dead';
   // 체력이 낮으면 심장 소리
   if (live && p.hp < p.maxHp * .3 && now >= AU.hbT) { sfx('heart', null, .9); AU.hbT = now + (p.hp < p.maxHp * .15 ? .7 : .95); }
-  const C = AU.amb;
-  if (C && G.mode !== 'end' && !paused && settings.sfxVol > 0) {
-    if (Math.random() < C.crk) aNz(aOut(now, rand(.3, 1), Math.floor(Math.random() * 5)), now + .02, .02, .08, 'highpass', rand(1500, 4000));
-    if (C.chime && Math.random() < C.chime) { const o = aOut(now, .5, Math.floor(Math.random() * 5), 1); INS.bell(now + .02, 76 + apick([0, 3, 5, 7, 10, 12]), 2, .35, o); }
-  }
   if (MU.next < now - .2) { MU.next = now + .06; MU.step = 0; }   // 멈췄다 돌아오면 마디 처음부터
   while (MU.next < now + .12) { musStep(MU.next); MU.next += MU.sd; }
 }

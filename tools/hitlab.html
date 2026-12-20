@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>타격음 후보 10종</title>
+<style>
+:root{--bg:#120d10;--card:#1e1619;--line:#3a2c30;--tx:#f1e6dc;--dim:#a8968c;--acc:#ff8a4a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:24px;margin:0 0 6px}
+.sub{color:var(--dim);margin:0 0 18px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:18px}
+.bar label{display:flex;align-items:center;gap:8px;color:var(--dim)}
+.bar input[type=range]{width:130px;accent-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.c h2{font-size:17px;margin:0;display:flex;gap:8px;align-items:baseline}
+.c h2 b{color:var(--acc);font-size:14px}
+.c p{margin:0;color:var(--dim);font-size:13.5px}
+.c .tags{display:flex;flex-wrap:wrap;gap:4px}
+.c .tags span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:#d9c7b8}
+.btns{display:flex;gap:8px;margin-top:auto}
+button{font:inherit;color:var(--tx);background:#2c2024;border:1px solid #4a3840;border-radius:9px;padding:9px 12px;cursor:pointer;min-height:42px}
+button:hover{border-color:var(--acc)}
+button.main{flex:1;background:linear-gradient(135deg,#ff9a5a,#d8481a);color:#1a0b05;border:0;font-weight:700}
+button:active{transform:translateY(1px)}
+.c.now{outline:2px solid var(--acc)}
+.cur{margin-top:18px}
+canvas{width:100%;height:70px;display:block;background:#0c0809;border:1px solid var(--line);border-radius:10px;margin-bottom:18px}
+</style>
+</head>
+<body>
+<main>
+<h1>타격음 후보 10종</h1>
+<p class="sub">각 후보는 짧은 고음(첫 충격), 몸통음(무게), 울림이나 잔향(꼬리) 같은 여러 소리를 겹쳐 만들었습니다. 「연타」는 실제 게임처럼 음높이와 세기를 조금씩 바꿔 4번 칩니다. 마음에 드는 번호를 알려 주세요. 섞어도 됩니다(예: 1번 첫 소리 + 8번 꼬리).</p>
+<div class="bar">
+  <label>볼륨 <input id="vol" type="range" min="0" max="1.5" step=".05" value=".9"></label>
+  <label>잔향 <input id="rev" type="range" min="0" max="1" step=".05" value=".35"></label>
+  <label><input id="heavy" type="checkbox"> 강공격으로 (더 무겁게)</label>
+  <button id="cur">지금 게임의 타격음</button>
+</div>
+<canvas id="scope" width="1200" height="140"></canvas>
+<div class="grid" id="grid"></div>
+</main>
+<script>
+let ac, master, comp, wet, noise, an;
+function init() {
+  if (ac) { if (ac.state !== 'running') ac.resume(); return; }
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = .002; comp.release.value = .12;
+  an = ac.createAnalyser(); an.fftSize = 2048;
+  master = ac.createGain(); master.gain.value = +vol.value; master.connect(comp); comp.connect(an); an.connect(ac.destination);
+  // 잔향: 짧게 사라지는 잡음으로 만든 방 울림
+  const len = ac.sampleRate * 1.6, ir = ac.createBuffer(2, len, ac.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  const cv = ac.createConvolver(); cv.buffer = ir; wet = ac.createGain(); wet.gain.value = +rev.value; wet.connect(cv); cv.connect(master);
+  noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  drawScope();
+}
+vol.oninput = () => master && (master.gain.value = +vol.value);
+rev.oninput = () => wet && (wet.gain.value = +rev.value);
+
+// ---------- 합성 부품 ----------
+const rnd = (a, b) => a + Math.random() * (b - a);
+function G(v, to) { const g = ac.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }
+function F(type, f, q, to) { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if (to) b.connect(to); return b; }
+function env(to, t, peak, dec, atk = .002) { const g = G(0, to); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak, t + atk); g.gain.exponentialRampToValueAtTime(.0001, t + dec); return g; }
+// 음 하나: f0에서 f1로 미끄러지며 사라짐
+function tone(o, t, type, f0, f1, dur, vol, atk = .002) {
+  const s = ac.createOscillator(); s.type = type; s.frequency.setValueAtTime(f0, t);
+  if (f1 !== f0) s.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  s.connect(env(o, t, vol, dur, atk)); s.start(t); s.stop(t + dur + .05); return s;
+}
+// 걸러낸 잡음 한 덩이
+function nz(o, t, dur, vol, ft, f0, f1 = f0, q = 1, atk = .002) {
+  const s = ac.createBufferSource(), fl = F(ft, f0, q, env(o, t, vol, dur, atk));
+  fl.frequency.setValueAtTime(f0, t); if (f1 !== f0) fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  s.buffer = noise; s.connect(fl); s.start(t, Math.random() * 1.5); s.stop(t + dur + .05);
+}
+// 금속 울림: 정수배가 아닌 배음 여럿
+function metal(o, t, f, dur, vol, parts = [1, 2.76, 5.4, 8.9]) { parts.forEach((r, i) => tone(o, t, 'sine', f * r, f * r * .996, dur / (1 + i * .45), vol / (1 + i * .6))); }
+// 찌그러뜨림: 소리를 세게 눌러 거칠게
+function dist(to, k = 4) {
+  const w = ac.createWaveShaper(), n = 1024, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); }
+  w.curve = c; w.oversample = '4x'; w.connect(to); return w;
+}
+// 자잘한 파편음 여러 개
+function crackle(o, t, n, spread, vol, f0 = 1800, f1 = 5000) { for (let i = 0; i < n; i++) nz(o, t + Math.random() * spread, rnd(.008, .03), vol * rnd(.5, 1), 'bandpass', rnd(f0, f1), rnd(f0, f1) * .7, 2); }
+function out(t, v, w) { const g = G(v, master); if (w) g.connect(G(w, wet)); return g; }
+
+// ---------- 후보 ----------
+const C = [
+  { n: '강철 베기', d: '날이 쇠를 긁고 지나가는 날카로운 소리. 밝고 빠름.', tags: ['고음 쇳소리', '짧은 금속 울림', '낮은 쿵'],
+    f(t, r, v) { const o = out(t, v, .25);
+      nz(o, t, .05, .55, 'highpass', 5200 * r, 3000, .7);               // 날 스침
+      nz(o, t, .12, .35, 'bandpass', 3200 * r, 1600, 4);                 // 긁힘
+      metal(o, t + .005, 1450 * r, .22, .07, [1, 2.41, 3.83, 5.9]);       // 쇳소리 꼬리
+      tone(o, t, 'sine', 170 * r, 60, .09, .45); } },                     // 무게
+  { n: '둔탁한 몽둥이', d: '나무 몽둥이로 몸통을 치는 퍽 소리. 고음 없이 묵직함.', tags: ['찌그러진 저음', '중저음 잡음', '살 퍽'],
+    f(t, r, v) { const o = out(t, v, .08), d = dist(G(.55, o), 3);
+      tone(d, t, 'sine', 150 * r, 48, .16, 1);                             // 몸통
+      tone(d, t, 'triangle', 300 * r, 90, .05, .5);                        // 퍽
+      nz(o, t, .09, .6, 'lowpass', 1400 * r, 300, 1.2);                    // 공기
+      nz(o, t, .02, .25, 'bandpass', 900, 600, 1); } },
+  { n: '살 베기', d: '칼이 살을 가르는 서걱 소리. 젖은 느낌이 있음.', tags: ['내려가는 잡음', '젖은 철퍽', '짧은 쿵'],
+    f(t, r, v) { const o = out(t, v * 1.3, .1);
+      nz(o, t, .14, .55, 'bandpass', 2600 * r, 700, 2.2, .004);           // 서걱
+      const sq = F('lowpass', 1200, 6, env(o, t + .015, .5, .12));         // 철퍽: 공명이 센 필터를 흔듦
+      const s = ac.createBufferSource(); s.buffer = noise; s.connect(sq); sq.frequency.setValueAtTime(1600 * r, t + .015); sq.frequency.exponentialRampToValueAtTime(260, t + .13); s.start(t + .015); s.stop(t + .2);
+      tone(o, t, 'sine', 140 * r, 55, .1, .4); } },
+  { n: '모루 강타', d: '망치로 모루를 내려치는 깡! 길게 울리는 쇳소리.', tags: ['딱 하는 충격', '긴 금속 배음', '낮은 쿵'],
+    f(t, r, v) { const o = out(t, v * .8, .45);
+      nz(o, t, .015, .7, 'highpass', 3000, 3000, .7);                      // 딱
+      metal(o, t, 620 * r, .9, .12, [1, 2.76, 4.07, 5.4, 8.9]);           // 깡
+      metal(o, t, 1870 * r, .35, .05, [1, 1.59, 2.14]);
+      tone(o, t, 'sine', 120 * r, 50, .12, .45); } },
+  { n: '갑옷 쨍그랑', d: '판금 갑옷을 때려 쇳조각이 덜그럭거리는 소리.', tags: ['쇳소리 충격', '덜그럭 여러 번', '중음 몸통'],
+    f(t, r, v) { const o = out(t, v * 1.5, .2);
+      nz(o, t, .04, .5, 'bandpass', 3800 * r, 2500, 1.5);
+      metal(o, t, 880 * r, .3, .07, [1, 1.83, 2.9, 4.4]);
+      for (let i = 0; i < 4; i++) { const tt = t + .03 + i * rnd(.025, .045); metal(o, tt, rnd(1300, 2600) * r, .07, .035 / (1 + i * .4), [1, 2.3]); nz(o, tt, .02, .12, 'highpass', 4000); }
+      tone(o, t, 'triangle', 220 * r, 110, .08, .3); } },
+  { n: '뼈 으스러짐', d: '해골 병사에게 어울리는 우두둑 소리. 마른 파편이 튐.', tags: ['우두둑 파편', '마른 딱', '짧은 저음'],
+    f(t, r, v) { const o = out(t, v, .12);
+      nz(o, t, .025, .55, 'bandpass', 2200 * r, 1500, 3);                  // 딱
+      crackle(o, t + .01, 9, .09, .4, 1200, 3800);                         // 우두둑
+      const d = dist(G(.4, o), 6); tone(d, t, 'square', 95 * r, 60, .06, .5);
+      tone(o, t, 'sine', 130 * r, 55, .08, .35); } },
+  { n: '돌 깨짐', d: '바위를 깨뜨리는 둔중한 균열음. 골렘이나 방패 깰 때.', tags: ['갈라짐', '낮은 쿵', '흩어지는 자갈'],
+    f(t, r, v) { const o = out(t, v, .3);
+      nz(o, t, .06, .6, 'bandpass', 1300 * r, 600, 1.5);
+      const d = dist(G(.5, o), 4); tone(d, t, 'sine', 90 * r, 38, .25, 1);
+      nz(o, t, .3, .35, 'lowpass', 700, 150, .8);
+      crackle(o, t + .05, 10, .3, .22, 700, 2600); } },
+  { n: '폭발 타격', d: '맞은 자리가 터지는 쾅. 강공격이나 처형에 어울림.', tags: ['찌그러진 초저음', '터지는 잡음', '불씨 꼬리'],
+    f(t, r, v) { const o = out(t, v, .5), d = dist(G(.6, o), 5);
+      tone(d, t, 'sine', 110 * r, 28, .55, 1);                             // 쾅
+      nz(d, t, .5, .8, 'lowpass', 2400, 140, .7);                          // 폭풍
+      nz(o, t, .06, .5, 'highpass', 2500, 2500, .7);                       // 터짐
+      crackle(o, t + .08, 14, .6, .16, 1500, 4500); } },                  // 불씨
+  { n: '화염 타격', d: '불붙은 칼로 치는 소리. 화르륵 번지는 꼬리.', tags: ['퍽', '불꽃 화르륵', '타닥 불씨'],
+    f(t, r, v) { const o = out(t, v, .3);
+      tone(o, t, 'sine', 160 * r, 55, .1, .5);
+      nz(o, t, .05, .45, 'bandpass', 1600 * r, 900, 1.3);
+      nz(o, t + .02, .35, .3, 'bandpass', 600 * r, 2600 * r, .9, .03);     // 화르륵
+      nz(o, t + .02, .3, .1, 'highpass', 3500, 6000, .7, .05);
+      crackle(o, t + .06, 7, .3, .2, 2000, 5000); } },
+  { n: '대검 내려찍기', d: '무거운 칼을 깊게 박아 넣는 소리. 화면 흔들림과 잘 맞음.', tags: ['초저음 쿵', '찌그러진 몸통', '낮은 금속 울림', '먼지'],
+    f(t, r, v) { const o = out(t, v, .35), d = dist(G(.55, o), 4);
+      tone(d, t, 'sine', 80 * r, 30, .4, 1);
+      tone(d, t, 'triangle', 180 * r, 70, .12, .6);
+      nz(o, t, .04, .5, 'highpass', 2800, 2800, .7);
+      metal(o, t + .01, 300 * r, .5, .06, [1, 1.5, 2.2, 3.1]);
+      nz(o, t + .03, .45, .3, 'lowpass', 900, 180, .8); } },
+];
+// 지금 게임에 들어간 타격음 (비교용)
+const CUR = { f(t, r, v) { const o = out(t, v, .06); tone(o, t, 'sine', 165 * r, 55, .1, .45); nz(o, t, .07, .38, 'bandpass', 1400 * r, 700, 1); nz(o, t, .03, .16, 'highpass', 3800, 3800, .7); } };
+
+function play(S, n = 1) {
+  init(); const h = heavy.checked;
+  for (let i = 0; i < n; i++) {
+    const t = ac.currentTime + .02 + i * (n > 1 ? .24 : 0), r = (n > 1 ? rnd(.93, 1.07) : 1) * (h ? .82 : 1), v = (n > 1 ? rnd(.85, 1.05) : 1) * (h ? 1.3 : 1);
+    S.f(t, r, v);
+    if (h) { const o = out(t, v * .8, .3); tone(o, t, 'sine', 70, 28, .35, .5); }   // 강공격: 바닥을 받치는 저음 추가
+  }
+}
+const grid = document.getElementById('grid');
+C.forEach((S, i) => {
+  const c = document.createElement('div'); c.className = 'c';
+  c.innerHTML = `<h2><b>${i + 1}</b>${S.n}</h2><p>${S.d}</p><div class="tags">${S.tags.map(x => `<span>${x}</span>`).join('')}</div><div class="btns"><button class="main">한 번</button><button>연타</button></div>`;
+  const [a, b] = c.querySelectorAll('button');
+  a.onclick = () => { play(S); flash(c); }; b.onclick = () => { play(S, 4); flash(c); };
+  grid.appendChild(c);
+});
+document.getElementById('cur').onclick = () => play(CUR);
+function flash(c) { document.querySelectorAll('.c.now').forEach(x => x.classList.remove('now')); c.classList.add('now'); }
+addEventListener('keydown', e => { const k = e.key === '0' ? 9 : +e.key - 1; if (k >= 0 && k < 10 && C[k]) { play(C[k], e.shiftKey ? 4 : 1); flash(grid.children[k]); } });
+// 파형 표시
+function drawScope() {
+  const cv = document.getElementById('scope'), x = cv.getContext('2d'), buf = new Float32Array(an.fftSize);
+  (function loop() {
+    an.getFloatTimeDomainData(buf); x.fillStyle = '#0c0809'; x.fillRect(0, 0, cv.width, cv.height);
+    x.strokeStyle = '#ff8a4a'; x.lineWidth = 2; x.beginPath();
+    for (let i = 0; i < buf.length; i++) { const px = i / buf.length * cv.width, py = cv.height / 2 - buf[i] * cv.height * .45; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.stroke(); requestAnimationFrame(loop);
+  })();
+}
+</script>
+</body>
+</html>
