@@ -46,7 +46,7 @@ function hud() {
   setv('momf', 's', (p.mom / 100).toFixed(3), (el, v) => el.style.transform = `scaleX(${v})`);
   setv('mom', 'f', p.mom >= 100, (el, v) => el.classList.toggle('full', v));
   const left = waveLeft(), A = ACTS[G.act], W = G.W || {}, col = G.run && G.run.pos && G.run.pos !== 'B' ? +G.run.pos.split('-')[0] + 1 : 0;
-  setv('wave', 't', `${G.act}|${G.run && G.run.pos}|${W.elite}|${left}|${!!G.dev}|${!!G.tut}`, el => { if (G.tut) { el.textContent = '수련장'; return; } el.textContent = `${G.dev ? '테스트 · ' : ''}${A.sub} · ${W.boss ? '보스' : `${W.elite ? '정예' : '전투'}${col ? ` ${col} / 6` : ''}`}`; const s = document.createElement('small'); s.textContent = left ? `남은 적 ${left}` : '정리 완료'; el.appendChild(s); });
+  setv('wave', 't', `${G.act}|${G.run && G.run.pos}|${W.elite}|${left}|${!!G.dev}|${!!G.tut}`, el => { if (G.tut) { el.textContent = '수련장'; return; } el.textContent = `${G.dev ? (G.dev.prac ? '보스 연습 · ' : '테스트 · ') : ''}${A.sub} · ${W.boss ? '보스' : `${W.elite ? '정예' : '전투'}${col ? ` ${col} / 6` : ''}`}`; const s = document.createElement('small'); s.textContent = left ? `남은 적 ${left}` : '정리 완료'; el.appendChild(s); });
   const bosses = G.en.filter(e => e.T.boss && e.st !== 'dead');   // 쌍둥이는 체력바 둘
   [['boss', ''], ['boss2', '2']].forEach(([id, n], i) => {
     const boss = bosses[i]; setv(id, 'on', !!boss, (el, v) => el.classList.toggle('hide', !v));
@@ -114,7 +114,7 @@ function frame(ts) {
 }
 
 // ---------- 메뉴·진행 (로그라이트: 막 이야기 → 지도 → 칸 → 보상 → 지도 … → 보스 → 다음 막) ----------
-const OVS = ['ov-title', 'ov-pause', 'ov-end', 'ov-perk', 'ov-story', 'ov-map', 'ov-choice', 'ov-dev', 'ov-tut', 'ov-codex'];
+const OVS = ['ov-title', 'ov-pause', 'ov-end', 'ov-perk', 'ov-story', 'ov-map', 'ov-choice', 'ov-dev', 'ov-tut', 'ov-codex', 'ov-prac'];
 const hideOv = () => { for (const id of OVS) $(id).classList.add('hide'); };
 function fmtTime(s) { s = Math.round(s); return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`; }
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -147,7 +147,7 @@ function openMap() {
   R.inNode = null; saveRun();
   G.mode = 'map'; G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide'); $('boss2').classList.add('hide');
   $('mapA').textContent = `${ACTS[R.act].sub} · ${ACTS[R.act].name}`; $('mapH').textContent = hpLine(); $('mapP').textContent = perkText();
-  const svg = $('mapS'), NS = 'http://www.w3.org/2000/svg', X = c => 46 + c * 108, Y = y => 18 + y * 214;
+  const off = ACTS[R.act].final ? (MAP_COLS - 2) * 54 : 0, svg = $('mapS'), NS = 'http://www.w3.org/2000/svg', X = c => 46 + off + c * 108, Y = y => 18 + y * 214;   // 최종장은 칸이 적어 가운데로
   svg.textContent = '';
   const mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
   const onPath = new Set(R.done.concat(R.pos ? [R.pos] : []));
@@ -174,7 +174,7 @@ function enterNode(o, resumed) {
   const R = G.run; if (!o) { openMap(); return; }
   R.pos = o.id; R.inNode = o.id; saveRun();
   hideOv();
-  if (o.k === 'fight' || o.k === 'elite' || o.k === 'boss') { R.reward = o.k; G.mode = 'play'; startWave(nodeEncounter(o)); }
+  if (o.k === 'fight' || o.k === 'elite' || o.k === 'boss') { R.reward = o.k; G.mode = 'play'; const W = nodeEncounter(o); if (W.boss) markBoss(W.boss); startWave(W); }
   else if (o.k === 'rest') openRest();
   else if (o.k === 'shop') openShop();
   else openEvent(o, resumed);
@@ -227,10 +227,39 @@ function goTitle() {
   refreshTitle(); $('ov-title').classList.remove('hide');
 }
 
+// ---------- 보스 연습: 한 번이라도 만난 보스와 각인 없이 싸움 (막 1~3 배율) ----------
+const BOSS_KEY = 'ashen-oath-bosses', PRAC_LIST = ['warlord', 'witch', 'orden', 'varkus', 'kail', 'oath'];
+const PRAC = { b: null, act: 0 };
+const seenBosses = () => { try { return JSON.parse(localStorage.getItem(BOSS_KEY) || '{}'); } catch (e) { return {}; } };
+function markBoss(b) { const s = seenBosses(); if (s[b]) return; s[b] = 1; try { localStorage.setItem(BOSS_KEY, JSON.stringify(s)); } catch (e) { } }
+const pracName = b => b === 'kail' ? '맹세의 두 증인 카일 & 세라' : ETYPES[b].name;
+function pracOpen() {
+  G.dev = null; G.run = null; G.tut = null; clearTutUi(); paused = false; hideOv(); G.mode = 'dev';
+  G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide'); $('boss2').classList.add('hide');
+  const seen = seenBosses(), box = $('pracE'); box.textContent = '';
+  if (!seen[PRAC.b]) PRAC.b = PRAC_LIST.find(b => seen[b]) || null;
+  for (const b of PRAC_LIST) {
+    const ok = !!seen[b], c = el('button', 'chip boss' + (PRAC.b === b ? ' on' : '') + (ok ? '' : ' off'), ok ? pracName(b) : '???');
+    c.disabled = !ok; c.title = ok ? '' : '아직 만나지 못한 보스';
+    c.addEventListener('click', () => { PRAC.b = b; sfx('ui'); pracOpen(); }); box.appendChild(c);
+  }
+  const ab = $('pracA'); ab.textContent = '';
+  for (let i = 0; i < 3; i++) { const c = el('button', 'chip' + (PRAC.act === i ? ' on' : ''), ACTS[i].sub); c.addEventListener('click', () => { PRAC.act = i; sfx('ui'); pracOpen(); }); ab.appendChild(c); }
+  $('pracGo').disabled = !PRAC.b;
+  $('pracH').textContent = PRAC.b ? `${pracName(PRAC.b)} · ${ACTS[PRAC.act].sub} 난이도 · 각인 없음` : '아직 만난 보스가 없습니다. 판을 진행해 보스를 만나면 여기서 연습할 수 있습니다.';
+  $('ov-prac').classList.remove('hide');
+}
+function pracFight() {
+  if (!PRAC.b) return;
+  const W = bossWave(PRAC.b);
+  audioInit(); newGame(); beginAct(PRAC.act); G.run = null; G.dev = { prac: true }; cam.x = cam.y = 0; paused = false; hideOv(); G.mode = 'play';
+  startWave(Object.assign({}, W, { g: W.g.map(x => x.slice()), bk: W.home === PRAC.act ? null : bossScale(W.home, PRAC.act), sub: `보스 연습 · ${ACTS[PRAC.act].sub} 난이도` }));
+}
+
 // ---------- 전투 보상 ----------
 function waveDone() {
   if (G.tut) return;
-  if (G.dev) { devOpen(); return; }
+  if (G.dev) { G.dev.prac ? pracOpen() : devOpen(); return; }
   const R = G.run, k = R.reward || 'fight', W = curWave();
   if (k === 'boss') {
     gainAsh(70);
@@ -351,20 +380,20 @@ function togglePause() {
   if (G.mode !== 'play' || fsGate) return;
   paused = !paused; $('ov-pause').classList.toggle('hide', !paused); sfx('ui');
   if (paused) {
-    $('perkL').textContent = G.tut ? '' : perkText(); $('retryB').textContent = G.dev ? '테스트 메뉴로' : '판 포기'; $('retryB').hidden = !!G.tut; giveUpArm = 0;
+    $('perkL').textContent = G.tut ? '' : perkText(); $('retryB').textContent = G.dev ? (G.dev.prac ? '연습 메뉴로' : '테스트 메뉴로') : '판 포기'; $('retryB').hidden = !!G.tut; giveUpArm = 0;
     $('exitB').textContent = G.tut ? '수련 그만두기' : '게임 나가기'; $('pauseCdx').hidden = !G.run;
   }
 }
 let giveUpArm = 0;
 function giveUp() {
   if (G.tut) { goTitle(); return; }
-  if (G.dev) { devOpen(); return; }
+  if (G.dev) { G.dev.prac ? pracOpen() : devOpen(); return; }
   const b = $('retryB');
   if (performance.now() - giveUpArm > 2500) { giveUpArm = performance.now(); b.textContent = '정말 포기? 한 번 더 누르기'; return; }
   paused = false; G.result = false; G.gaveUp = true; clearRun(); showEnd();
 }
 function showEnd() {
-  if (G.dev) { devOpen(); return; }   // 테스트 중 쓰러지면 메뉴로
+  if (G.dev) { G.dev.prac ? pracOpen() : devOpen(); return; }   // 테스트·연습 중 쓰러지면 메뉴로
   G.mode = 'end'; hideOv(); clearRun(); const s = G.stats, win = G.result, R = G.run;   // 판이 끝나면(승리·사망·포기) 저장도 끝
   const where = R ? `${ACTS[R.act].sub} ${ACTS[R.act].name}` : '';
   $('endT').textContent = win ? '맹세 완수' : G.gaveUp ? '판 포기' : '쓰러짐';
@@ -451,6 +480,11 @@ function start(data) {
   $('devX').addEventListener('click', devExit);
   $('devG').addEventListener('change', e => { DEV.god = e.target.checked; });
   $('tutB').addEventListener('click', startTutorial);
+  $('pracB').addEventListener('click', () => { audioInit(); sfx('ui'); pracOpen(); });
+  $('pracGo').addEventListener('click', pracFight);
+  $('pracX').addEventListener('click', goTitle);
+  { let n = 0, t0 = 0; $('ov-title').querySelector('h1').addEventListener('click', () => {   // 숨긴 개발자 테스트: 제목을 빠르게 5번 누르면 나타남
+    const now = performance.now(); n = now - t0 < 600 ? n + 1 : 1; t0 = now; if (n >= 5) { $('devB').hidden = false; sfx('ui'); } }); }
   $('tutDoneB').addEventListener('click', goTitle);
   $('tutPlayB').addEventListener('click', play);
   $('exitB').addEventListener('click', goTitle);

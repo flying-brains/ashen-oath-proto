@@ -142,7 +142,7 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
 .dev.perks .chip{min-height:30px;font-size:12px;padding:0 9px}
 .dev{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
 .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #ffffff33;background:#2a2030;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
-.chip.boss{border-color:#ff3b4a99}.chip.on{background:#ff8a4a;color:#1a0b05;border-color:#ff8a4a}
+.chip.boss{border-color:#ff3b4a99}.chip.off{opacity:.35;cursor:default;border-style:dashed}.go:disabled{opacity:.45;cursor:default}.chip.on{background:#ff8a4a;color:#1a0b05;border-color:#ff8a4a}
 .devr{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:8px;font-size:14px}.devr>div{display:flex;gap:4px}.devr .off{opacity:.35;pointer-events:none}
 .pk{border-color:color-mix(in srgb,var(--tc,#ff6a2b) 55%,transparent)}.pk em{color:var(--tc,#b8a994)}
 .pk.oath{border:2px solid var(--gold);box-shadow:0 0 18px #ffd23f55;background:linear-gradient(#3a2a12,#1a1208)}.pk.oath b{color:var(--gold)}
@@ -193,7 +193,8 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
     <button class="go" id="contB" hidden>이어하기</button>
     <button class="go" id="startB">새로 시작</button>
     <br><button class="go alt" id="tutB">튜토리얼</button>
-    <br><button class="go alt sm" id="devB">개발자 테스트</button>
+    <button class="go alt" id="pracB">보스 연습</button>
+    <br><button class="go alt sm" id="devB" hidden>개발자 테스트</button>
   </div>
 </div>
 <div class="ov hide" id="ov-pause">
@@ -274,6 +275,17 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
     <div class="perks chs" id="chC"></div>
     <p class="pl" id="chH"></p>
     <button class="go alt sm" id="chL">떠나기</button>
+  </div>
+</div>
+<div class="ov hide" id="ov-prac">
+  <div class="card wide">
+    <h2>보스 연습</h2>
+    <p class="pl">한 번이라도 만난 보스와 각인 없이 싸웁니다. 판 진행과 저장에는 영향이 없고, 이기거나 쓰러지면 이 메뉴로 돌아옵니다.</p>
+    <div class="dev" id="pracE"></div>
+    <div class="devr"><span>난이도</span><div id="pracA"></div></div>
+    <p class="pl" id="pracH"></p>
+    <button class="go" id="pracGo">싸우기</button>
+    <button class="go alt sm" id="pracX">타이틀로</button>
   </div>
 </div>
 <div class="ov hide" id="ov-dev">

@@ -25,6 +25,11 @@ const NODE = {
 const MAP_COLS = 6;
 // 6열 + 보스. 첫 열은 전투, 마지막 열은 휴식·상점(보스 전 정비)
 function genMap(seed, act) {
+  if (ACTS[act].final) {   // 최종장: 휴식 → 상점 → 최종 보스
+    const cols = [[{ id: '0-0', c: 0, i: 0, k: 'rest', y: .5, to: ['1-0'] }], [{ id: '1-0', c: 1, i: 0, k: 'shop', y: .5, to: ['B'] }]];
+    const all = { B: { id: 'B', c: 2, i: 0, k: 'boss', y: .5, to: [] } }; for (const col of cols) for (const o of col) all[o.id] = o;
+    return { cols, all };
+  }
   const r = mkRng(seed * 31 + act * 7919 + 11), cols = [];
   for (let c = 0; c < MAP_COLS; c++) {
     const n = c === 0 || c === MAP_COLS - 1 ? 2 : r() < .6 ? 3 : 2, col = [];
@@ -166,13 +171,17 @@ const hash01 = (...v) => { let h = 2166136261; for (const x of v) { h = Math.imu
 const ashOnly = node => node.k === 'fight' && node.c > 0 && hash01(G.run.seed, G.run.act, node.c, node.i, 77) < ASH_ONLY;
 // 상점 각인 값: 막이 지날수록 비싸짐
 const shopPrice = () => [55, 80, 105][G.run.act] || 105;
+// 판의 중간 보스 순서: 1막은 고르반·마녀 중 하나, 2·3막은 나머지 보스 중 서로 다른 둘 (시드로 정해짐)
+function runBosses(seed) {
+  const r = mkRng(seed * 97 + 13), first = ACT1_BOSSES[Math.floor(r() * ACT1_BOSSES.length)];
+  const rest = MID_BOSSES.map(W => W.boss).filter(b => !ACT1_BOSSES.includes(b)).map(b => [b, r()]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  return [first, ...rest];
+}
 function nodeEncounter(node) {
   const R = G.run;
   if (node.k === 'boss') {
-    const last = ACTS.length - 1, A = ACTS[R.act];
-    if (R.act === last) { const W = A.waves[A.waves.length - 1]; return Object.assign({ hpK: 1 }, W, { g: W.g.map(x => x.slice()) }); }   // 최종장 보스는 고정
-    // 중간 보스: 시드로 섞은 순서에서 막마다 하나씩 → 같은 판에서 같은 보스가 두 번 나오지 않음
-    const r = mkRng(R.seed * 97 + 13), order = MID_BOSSES.map((W, i) => [W, r()]).sort((a, b) => a[1] - b[1]).map(x => x[0]), W = order[R.act % order.length];
+    if (ACTS[R.act].final) { const W = FINAL_BOSS; return Object.assign({ hpK: 1 }, W, { g: W.g.map(x => x.slice()) }); }   // 최종장 보스는 고정
+    const W = bossWave(runBosses(R.seed)[R.act]);
     return Object.assign({ hpK: 1 }, W, { g: W.g.map(x => x.slice()), bk: W.home === R.act ? null : bossScale(W.home, R.act) });
   }
   return genEncounter(R.seed, R.act, node.c, node.k === 'elite', node.i + (node.salt || 0));

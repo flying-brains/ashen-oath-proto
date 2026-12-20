@@ -149,7 +149,7 @@ const ACTS = [
     ],
     alt: [{ g: [['orden'], ['skel', 'skel'], ['skel', 'archer'], ['hound', 'hound']], boss: 'orden', sub: '종소리 고리는 굴러서 통과하세요' }] },
   { sub: '2막', name: '불타는 지하묘지', theme: 1, hp: 1.45, dmg: 1.2, cd: .92, env: 'lava',
-    story: '투기장 아래, 불타는 지하묘지. 재의 마녀가 죽은 자들을 불씨로 일으켜 세우고 있다. 갈라진 바닥에서는 용암이 솟는다.',
+    story: '투기장 아래, 불타는 지하묘지. 누군가 죽은 자들을 불씨로 일으켜 세우고 있다. 갈라진 바닥에서는 용암이 솟는다.',
     waves: [
       { g: [['ghoul', 'ghoul', 'skel', 'skel'], ['ghoul', 'skel', 'skel'], ['ghoul', 'ghoul', 'skel']], sub: '구울: 빨간 원이 터지기 전에 벗어나세요' },
       { g: [['caster', 'skel', 'skel'], ['caster', 'hound', 'hound'], ['skel', 'skel', 'skel']], sub: '저주술사: 발밑 표식을 피하세요' },
@@ -163,7 +163,7 @@ const ACTS = [
     alt: [{ g: [['varkus']], boss: 'varkus', sub: '그림자가 멈추면 곧 솟구칩니다' },
           { g: [['kail', 'sera']], boss: 'kail', title: '맹세의 두 증인 카일 & 세라', sub: '둘을 함께 쓰러뜨려야 끝납니다' }] },
   { sub: '3막', name: '맹세의 첨탑', theme: 2, hp: 1.8, dmg: 1.4, cd: .85, env: 'shard',
-    story: '첨탑 꼭대기에서 맹세를 깬 자가 기다린다. 한때 너와 같은 불꽃 앞에서 맹세했던 자. 하늘에서는 식은 빛의 파편이 떨어진다.',
+    story: '첨탑을 오른다. 맹세를 깬 자에게 무릎 꿇은 자들이 계단마다 길을 막는다. 하늘에서는 식은 빛의 파편이 떨어진다.',
     waves: [
       { g: [['knight', 'skel', 'skel'], ['archer', 'archer', 'skel'], ['skel', 'skel', 'skel']], sub: '기사: 연속 공격 끝의 빨간 일격을 조심' },
       { g: [['shield', 'shield', 'caster', 'hound'], ['ghoul', 'ghoul', 'hound', 'caster'], ['skel', 'skel', 'skel', 'archer']], sub: '첨탑의 문지기' },
@@ -172,12 +172,18 @@ const ACTS = [
       { g: [['hound', 'hound', 'ghoul', 'ghoul', 'archer'], ['shield', 'knight', 'caster'], ['brute']], sub: '맹세를 저버린 자들' },
       { g: [['knight', 'brute'], ['caster', 'caster', 'archer', 'archer'], ['ghoul', 'ghoul', 'hound', 'hound']], sub: '첨탑 경비대' },
       { g: [['knight', 'knight', 'caster'], ['brute', 'archer', 'archer'], ['knight', 'ghoul', 'ghoul']], sub: '마지막 계단' },
-      { g: [['oath']], boss: 'oath', sub: '모든 것을 걸고' },
     ] },
+  // 최종장: 휴식 → 상점 → 최종 보스 (일반 전투 없음)
+  { sub: '최종장', name: '꺼지지 않는 불꽃', theme: 2, hp: 1.8, dmg: 1.4, cd: .85, env: 'shard', final: 1,
+    story: '첨탑 꼭대기에서 맹세를 깬 자가 기다린다. 한때 너와 같은 불꽃 앞에서 맹세했던 자. 마지막으로 숨을 고르고, 문을 연다.',
+    waves: [{ g: [['oath']], boss: 'oath', sub: '모든 것을 걸고' }] },
 ];
 // 중간 보스: 최종장(마지막 막)을 뺀 모든 막의 보스. 판마다 막별로 무작위 (같은 판에서 겹치지 않음)
 // home: 원래 설계된 막. 다른 막에 나오면 그 막의 적 배율 비율만큼 체력·피해·공격 간격·붕괴 게이지를 맞춤
-const MID_BOSSES = ACTS.slice(0, -1).flatMap((A, i) => [A.waves[A.waves.length - 1], ...(A.alt || [])].map(W => Object.assign({ home: i }, W)));
+const MID_BOSSES = ACTS.slice(0, -1).flatMap((A, i) => [A.waves[A.waves.length - 1], ...(A.alt || [])].filter(W => W && W.boss).map(W => Object.assign({ home: i }, W)));
+const ACT1_BOSSES = ['warlord', 'witch'];   // 1막 보스는 이 둘 중 하나, 나머지 보스는 2·3막에 무작위
+const FINAL_BOSS = Object.assign({ home: ACTS.length - 1 }, ACTS[ACTS.length - 1].waves[0]);
+const bossWave = key => key === 'oath' ? FINAL_BOSS : MID_BOSSES.find(W => W.boss === key || W.g[0].includes(key));
 function bossScale(home, act) {
   const H = ACTS[home], A = ACTS[act], hp = A.hp / H.hp;
   return { hp, dmg: A.dmg / H.dmg, cd: A.cd / H.cd, brk: 1 + (hp - 1) * .6 };

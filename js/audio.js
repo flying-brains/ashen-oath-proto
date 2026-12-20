@@ -517,12 +517,12 @@ function musWant() {
     if (e.T.boss) { if (e.st === 'dead') down = true; else boss = e; }
     if (e.st !== 'dead') th += e.T.elite ? 2.2 : 1;
   }
-  if (boss) return { s: 'b' + G.act, i: 1, p2: !!boss.p2 };
-  if (m !== 'play' || G.cleared) return { s: 'a' + G.act, i: .08, p2: false, down };
+  if (boss) return { s: 'b' + Math.min(G.act, 2), i: 1, p2: !!boss.p2 };
+  if (m !== 'play' || G.cleared) return { s: 'a' + Math.min(G.act, 2), i: .08, p2: false, down };
   th += G.pending.length * .6 + G.groups.length * .4;
   let i = clamp(.2 + th / 8, 0, 1);
   if (p && p.hp < p.maxHp * .35) i = Math.max(i, .75);
-  return { s: 'a' + G.act, i, p2: false, down };
+  return { s: 'a' + Math.min(G.act, 2), i, p2: false, down };
 }
 function curDeg() { return MU.prog ? MU.prog[(MU.bar + 3) % 4] : 0; }
 function bossHit(t, p2) {
@@ -557,7 +557,7 @@ function ambUpdate(now) {
     const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
     AU.ambG = aGain(0, AU.sfx); AU.ambF = aFlt('bandpass', 400, .6, AU.ambG); s.connect(AU.ambF); s.start(); AU.ambS = s;
   }
-  const m = G.mode, a = m === 'title' ? 0 : m === 'story' ? storyAct : G.act, C = AMB[a] || AMB[0];
+  const m = G.mode, a = m === 'title' ? 0 : m === 'story' ? storyAct : G.act, C = AMB[Math.min(a, 2)] || AMB[0];
   if (AU.amb !== C) { AU.amb = C; AU.ambF.type = C.ft; AU.ambF.Q.value = C.q; AU.ambT = 0; }
   if (now > AU.ambT) {   // 바람이 일었다 잦아들게
     AU.ambT = now + rand(1.2, 3);
