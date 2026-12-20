@@ -261,8 +261,8 @@ function waveDone() {
   if (G.tut) return;
   if (G.dev) { G.dev.prac ? pracOpen() : devOpen(); return; }
   const R = G.run, k = R.reward || 'fight', W = curWave();
-  const newU = checkUnlocks(k === 'boss' ? R.act : -1);
-  if (newU.length) { toast(`새 각인 해금: ${newU.map(P => P.name).join(', ')}`); sfx('perk'); }
+  if (k === 'elite' || k === 'ghost') G.stats.elites = (G.stats.elites || 0) + 1;
+  unlockToast(k === 'boss' ? { act: R.act, boss: true } : { act: -1 });
   if (k === 'boss') {
     gainAsh(70);
     if (R.act >= ACTS.length - 1) { G.result = true; clearRun(); showEnd(); return; }
@@ -283,7 +283,7 @@ function openPerks(done, sub, list, rare) {
   if (!pool.length) { done(); return; }
   G.mode = 'perk';
   const box = $('perkC'); box.textContent = ''; box.classList.add('wait');
-  const pick = fn => { $('ov-perk').classList.add('hide'); fn(); done(); };
+  const pick = fn => { $('ov-perk').classList.add('hide'); fn(); unlockToast(); done(); };   // 맹세를 얻으면 바로 해금 확인
   for (const P of pool) {
     const b = el('button', 'pk' + (P.oath ? ' oath' : '')), n = el('b', null, P.name), d = el('span', null, P.desc), l = el('em', null, list ? `강화 · ${pk(P.id) + 1} / ${P.max}단계` : perkLabel(P));
     if (P.tag) b.style.setProperty('--tc', TAGS[P.tag].col);
@@ -423,6 +423,7 @@ function giveUp() {
 }
 function showEnd() {
   if (G.dev) { G.dev.prac ? pracOpen() : devOpen(); return; }   // 테스트·연습 중 쓰러지면 메뉴로
+  unlockToast();   // 쓰러진 판의 기록(패링·처형·완벽 회피 수)도 해금에 반영
   G.mode = 'end'; hideOv(); clearRun(); const s = G.stats, win = G.result, R = G.run;   // 판이 끝나면(승리·사망·포기) 저장도 끝
   const where = R ? `${ACTS[R.act].sub} ${ACTS[R.act].name}` : '';
   $('endT').textContent = win ? '맹세 완수' : G.gaveUp ? '판 포기' : '쓰러짐';
@@ -441,6 +442,7 @@ function refreshTitle() {
   b.hidden = !sv; if (sv) b.textContent = `이어하기 · ${ACTS[sv.act].sub}${sv.inNode ? ' 전투 다시' : ' 지도'}`;
 }
 
+function unlockToast(c) { const L = checkUnlocks(c); if (L.length) { toast(`새 각인 해금: ${L.map(P => P.name).join(', ')}`); sfx('perk'); } }
 // ---------- 각인 도감: 해금한 각인과 잠긴 각인의 조건 ----------
 function openBook() {
   $('ov-title').classList.add('hide'); sfx('ui');

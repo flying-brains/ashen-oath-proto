@@ -130,22 +130,30 @@ const oathReady = () => Object.entries(OATHS).filter(([t, O]) => tagCount(t) >= 
 // 각인 3장: 맹세가 준비됐으면 한 장은 맹세. 이미 고른 계열은 더 자주 나옴
 // 형태 각인은 스킬마다 하나 · 대가 각인(rare)은 정예·보스 보상에서만 · 맹세 말고 고른 것 중 하나는 플레이 방식을 바꾸는 각인(act)
 // 해금 각인: 처음에는 숨겨져 있다가 막을 클리어하거나 조건을 채우면 선택지·상점·사건에 나옴 (판 밖에서 영구 저장)
-// hidden: 도감에서 조건까지 ???로 보임
+// 처음에는 계열마다 맹세에 꼭 필요한 4종만 열려 있음 (전체의 약 30%가 잠김). hidden: 도감에서 조건까지 ???로 보임
+// ctx: { act: 클리어한 막(아니면 -1), boss: 보스를 이긴 직후인지 }
 const UNLOCK_KEY = 'ashen-oath-unlock';
 const UNLOCKS = [
   { id: 'p_lunge', how: '1막 클리어', act: 0 },
   { id: 'd_rush', how: '2막 클리어', act: 1 },
   { id: 'x_burst', how: '3막 클리어', act: 2 },
   { id: 'm_over', how: '최종장 클리어', act: 3 },
-  { id: 'pdcrit', how: '한 판에서 완벽 회피 20번', hidden: 1, test: () => G.stats.perfect >= 20 },
+  { id: 'f_endure', how: '불굴의 맹세(패링) 얻기', test: () => pk('oath_parry') },
+  { id: 'pdcrit', how: '잔영의 맹세(회피) 얻기', test: () => pk('oath_dodge') },
+  { id: 'f_shadow', how: '심판의 맹세(처형) 얻기', test: () => pk('oath_exec') },
+  { id: 'f_vortex', how: '불꽃의 맹세(기세) 얻기', test: () => pk('oath_mom') },
+  { id: 'p_mark', how: '한 판에서 패링 40번', test: () => G.stats.parry >= 40 },
+  { id: 'chain', how: '한 판에서 처형 25번', test: () => G.stats.exec >= 25 },
+  { id: 'whirl', how: '한 판에서 완벽 회피 20번', hidden: 1, test: () => G.stats.perfect >= 20 },
+  { id: 'rechain', how: '보스전에서 피해를 40 이하로 받고 승리', hidden: 1, test: c => c.boss && G.stats.dmgTaken - (G.bossDmg0 || 0) <= 40 },
 ];
 const unlockData = () => { try { return JSON.parse(localStorage.getItem(UNLOCK_KEY) || '{}'); } catch (e) { return {}; } };
 const unlockOf = id => UNLOCKS.find(u => u.id === id);
 const isUnlocked = id => !unlockOf(id) || !!unlockData()[id];
 // 막 클리어(act) 또는 전투가 끝날 때마다 조건 확인. 새로 풀린 각인 목록을 돌려줌 (연습·테스트·튜토리얼은 제외)
-function checkUnlocks(act) {
+function checkUnlocks(c = { act: -1 }) {
   if (G.dev || G.tut || !G.run) return [];
-  const d = unlockData(), got = UNLOCKS.filter(u => !d[u.id] && (u.act !== undefined ? u.act === act : u.test && u.test()));
+  const d = unlockData(), got = UNLOCKS.filter(u => !d[u.id] && (u.act !== undefined ? u.act === c.act : u.test(c)));
   if (!got.length) return [];
   for (const u of got) d[u.id] = 1;
   try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(d)); } catch (e) { }
@@ -191,7 +199,7 @@ function saveRun() { try { localStorage.setItem(RUN_KEY, JSON.stringify(runSnaps
 function clearRun() { try { localStorage.removeItem(RUN_KEY); localStorage.removeItem('ashen-oath-run'); } catch (e) { } }
 function gainAsh(v) { G.run.ash += v; }
 // 일반 전투 중 일부는 각인 없이 재만 줌 (막 첫 칸은 언제나 각인). 지도에는 표시하지 않음. 시드로 정해져 다시 불러와도 바뀌지 않음
-const ASH_ONLY = .45;
+const ASH_ONLY = .7;   // 한 판에서 각인을 얻는 기회가 약 15번 → 13.5번 (10% 줄임)
 const hash01 = (...v) => { let h = 2166136261; for (const x of v) { h = Math.imul(h ^ (x >>> 0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; } return (h >>> 0) / 4294967296; };   // 이웃한 칸끼리도 고르게 섞이는 해시
 const ashOnly = node => node.k === 'fight' && node.c > 0 && hash01(G.run.seed, G.run.act, node.c, node.i, 77) < ASH_ONLY;
 // 상점 각인 값: 막이 지날수록 비싸짐

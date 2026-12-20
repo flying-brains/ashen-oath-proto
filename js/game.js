@@ -1474,7 +1474,7 @@ function startWave(W) {
   G.W = W; G.groups = W.g.map(g => g.slice()); G.pending = G.groups.shift(); G.spawnT = 1.4; G.cleared = false; G.envT = 5; G.reT = 14;
   G.en = []; G.proj = []; G.zones = []; G.hz = []; G.tokens = { m: 0, r: 0 }; G.endT = 0;
   p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.trap = null; p.pull = null; p.awaken = 0; p.cd = [0, 0, 0]; p.rewin = 0; p.dodges = maxDodges(); p.crit = false; p.critN = 0; p.echo = null; p.iframe = 0;
-  if (W.boss) showBanner(W.title || ETYPES[W.boss].name, W.sub); else showBanner(W.elite ? '정예' : '전투', W.sub || encounterSub(W));
+  if (W.boss) { showBanner(W.title || ETYPES[W.boss].name, W.sub); G.bossDmg0 = G.stats.dmgTaken; } else showBanner(W.elite ? '정예' : '전투', W.sub || encounterSub(W));
   if (pk('start')) p.mom = Math.max(p.mom, MOM_BAR);
   sfx('wave');
 }
