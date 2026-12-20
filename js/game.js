@@ -58,12 +58,12 @@ const ETYPES = {
   // 잿빛 종지기: 종을 울려 퍼지는 파동 고리(굴러서 통과), 친 자리가 한 번 더 터지는 메아리, 종을 덮어씌워 가둠
   orden: { name: '잿빛 종지기 오르덴', boss: 1, elite: 1, scale: 1.85, hp: 1900, brk: 380, spd: 2.3, r: .85, role: 'b',
     atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .6, dmg: 17, par: 1, cd: 1.7, combo: 3, w: 2, rmax: 2.4, fin: { k: 'circle', r: 2.7, wind: .8, dmg: 28, par: 0, echo: 1.4 } },
-          { k: 'toll', n: 2, speed: 6, gap: 0, wind: 1.05, dmg: 22, par: 0, cd: 2.4, w: 1.4 },
+          { k: 'toll', n: 2, speed: 6, gap: 0, gapT: .7, wind: 1.05, dmg: 22, par: 0, cd: 2.4, w: 1.4 },
           { k: 'cone', r: 3.2, arc: 70, wind: .8, dmg: 24, par: 1, lunge: .8, echo: 1.3, cd: 2, w: 1.1, rmax: 3.4 },
           { k: 'leap', r: 2.3, wind: 1.2, dmg: 20, par: 0, cd: 2.6, w: 1.3, rmin: 4.5, trap: 1.1 }],
     p2: { at: .5, msg: '깨진 종', spd: 1.15, rec: .35, atk: [
           { k: 'cone', r: 2.6, arc: 120, wind: .55, dmg: 18, par: 1, cd: 1.5, combo: 3, w: 2, rmax: 2.4, echo: 1.2, fin: { k: 'circle', r: 3, wind: .75, dmg: 30, par: 0, echo: 1.2 } },
-          { k: 'toll', n: 4, speed: 7, gap: 70, wind: .95, dmg: 24, par: 0, cd: 2.2, w: 1.6, echoAt: 3 },
+          { k: 'toll', n: 4, speed: 7, gap: 90, gapT: .7, wind: .95, dmg: 24, par: 0, cd: 2.2, w: 1.6, echoAt: 3 },
           { k: 'cone', r: 3.4, arc: 70, wind: .7, dmg: 26, par: 1, lunge: .9, echo: 1.1, cd: 1.8, w: 1.1, rmax: 3.6 },
           { k: 'leap', r: 2.6, wind: 1.05, dmg: 22, par: 0, cd: 2.2, w: 1.4, rmin: 4, trap: 1.3, after: 1 }] } },
   witch: { name: '재의 마녀 이셀', boss: 1, elite: 1, scale: 1.5, hp: 2300, brk: 400, spd: 2.2, r: .6, role: 'b', ranged: 1,
@@ -112,7 +112,7 @@ const ETYPES = {
           { k: 'cone', r: 3.1, arc: 50, wind: .45, dmg: 17, par: 1, cd: 1.3, combo: 4, w: 2, rmax: 2.9 },
           { k: 'line', r: 7, wind: .7, dmg: 26, par: 1, cd: 1.9, combo: 2, w: 1.4, rmin: 3, rmax: 7.5 },
           { k: 'spears', n: 10, r: 1.15, delay: .95, wind: .8, dmg: 24, par: 0, cd: 2.4, w: 1.2 }] } },
-  oath: { name: '맹세를 깬 자', boss: 1, elite: 1, scale: 1.75, hp: 3400, brk: 460, spd: 3.0, r: .8, role: 'b', dmgK: 1.3, parN: 2,   // 최종 보스: 피해 ×1.3, 패링 2번에 경직
+  oath: { name: '맹세를 깬 자', boss: 1, elite: 1, scale: 1.75, hp: 2720, brk: 460, spd: 3.0, r: .8, role: 'b', dmgK: 1.3, parN: 2,   // 최종 보스: 피해 ×1.3, 패링 2번에 경직
     atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .5, dmg: 19, par: 1, cd: 1.3, combo: 3, w: 2.4, rmax: 2.4 },
           { k: 'line', r: 6, wind: .85, dmg: 32, par: 0, cd: 1.8, w: 1.2, rmin: 2.5 },
           { k: 'leap', r: 2.8, wind: 1.05, dmg: 34, par: 0, cd: 2.2, w: 1, rmin: 4.5 },
@@ -765,9 +765,11 @@ function downTwin(e, q) {
   addText(e.x, e.y, '쓰러짐', '#c8c4be', true); burst(e.x, e.y, 30, '#8d8392', 3, 5); shake(6); sfx('break', e); buzz([30, 30, 50]);
   setSolo(q, true);
 }
+const REVIVE_HP = [.4, .25, .15, .1];   // 쌍둥이 부활 체력: 부활할수록 낮아짐 (네 번째부터 10%)
 function reviveTwin(e) {
-  e.hp = Math.round(e.maxHp * .4); e.brk = e.maxBrk; e.st = 'roar'; e.t = 0; e.roared = false; e.cd = 1;
-  addText(e.x, e.y, '다시 일어섬', '#ffd23f', true); addLightFx(e.x, e.y, 5, '255,210,120', 1, .6);
+  e.revN = (e.revN || 0) + 1; const k = REVIVE_HP[Math.min(e.revN, REVIVE_HP.length) - 1];
+  e.hp = Math.round(e.maxHp * k); e.brk = e.maxBrk; e.st = 'roar'; e.t = 0; e.roared = false; e.cd = 1;
+  addText(e.x, e.y, `다시 일어섬 · 체력 ${Math.round(k * 100)}%`, '#ffd23f', true); addLightFx(e.x, e.y, 5, '255,210,120', 1, .6);
   const q = twinOf(e); if (q && q.solo) { setSolo(q, false); addText(q.x, q.y, '맹세의 두 증인', '#ffe7a0'); }
 }
 function killEnemy(e, quiet) {
@@ -981,7 +983,7 @@ function strike(e, A) {
     case 'toll': {      // 오르덴: 종을 쳐 고리 여러 개를 차례로 퍼뜨림. 깨진 종(gap)은 고리마다 틈이 생기고 틈이 돌아감
       shake(5); sfx('bell', e); addLightFx(e.x, e.y, 6, '255,200,120', 1, .5);
       addFx({ k: 'ring', x: e.x, y: e.y, r0: .4, r1: 2.2, dur: .35, col: '#ffd9a0' });
-      for (let i = 0; i < A.n; i++) G.hz.push({ kind: 'wave', late: i > 0, x: e.x, y: e.y, r: .6, t: -i * .55, spd: A.speed, max: 15, dmg, src: e, gap: A.gap * Math.PI / 180, gapA: e.gapA + i * 1.9, wind: 0 });
+      for (let i = 0; i < A.n; i++) G.hz.push({ kind: 'wave', late: i > 0, x: e.x, y: e.y, r: .6, t: -i * (A.gapT || .55), spd: A.speed, max: 15, dmg, src: e, gap: A.gap * Math.PI / 180, gapA: e.gapA + i * 1.9, wind: 0 });
       if (A.echoAt) for (let i = 0; i < A.echoAt; i++) { const a = rand(0, TAU), r = i ? rand(1.5, 3.5) : 0; addHazard(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 1.5, 1.2 + i * .25, dmg, 'echo', e); }
       return;
     }
