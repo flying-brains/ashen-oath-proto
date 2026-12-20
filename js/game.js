@@ -62,12 +62,12 @@ const ETYPES = {
   warlord: { name: '광전사 대장 고르반', draw: 'brute', boss: 1, elite: 1, scale: 1.9, hp: 1700, brk: 360, spd: 2.5, r: .85, role: 'b',
     atk: [{ k: 'circle', r: 3, wind: 1.1, dmg: 36, par: 0, cd: 2.0, w: 1, rmax: 2.6 },
           { k: 'cone', r: 2.5, arc: 120, wind: .6, dmg: 22, par: 1, cd: 1.6, combo: 3, w: 2, rmax: 2.4 },
-          { k: 'leap', r: 2.6, wind: 1.15, dmg: 32, par: 0, cd: 2.4, w: 1.4, rmin: 4.5 },
+          { k: 'leap', r: 2.6, wind: 1.15, dmg: 32, par: 0, cd: 2.4, w: 1.4 },
           { k: 'fissure', n: 6, fan: 1, r: 7.5, wind: .95, dmg: 30, par: 0, cd: 2.6, w: 1.1, rmin: 2.8 }],
     p2: { at: .5, msg: '광분', spd: 1.2, rec: .35, atk: [
           { k: 'circle', r: 3.4, wind: 1.0, dmg: 38, par: 0, cd: 1.8, w: 1, rmax: 2.8 },
           { k: 'cone', r: 2.6, arc: 130, wind: .5, dmg: 22, par: 1, cd: 1.4, combo: 4, w: 2, rmax: 2.4, fin: { k: 'circle', r: 3, wind: .85, dmg: 34, par: 0 } },
-          { k: 'leap', r: 3, wind: 1.0, dmg: 34, par: 0, cd: 2, w: 1.6, rmin: 4 },
+          { k: 'leap', r: 3, wind: 1.0, dmg: 34, par: 0, cd: 2, w: 1.6 },
           { k: 'fissure', n: 7, fan: 3, r: 8.6, wind: .85, dmg: 32, par: 0, cd: 2.4, w: 1.2, rmin: 2.5 },
           { k: 'summon', sum: ['skel', 'skel'], wind: 1.0, cd: 3, w: .6, max: 3 }] } },
   // 잿빛 종지기: 종을 울려 퍼지는 파동 고리(굴러서 통과), 친 자리가 한 번 더 터지는 메아리, 종을 덮어씌워 가둠
@@ -75,12 +75,12 @@ const ETYPES = {
     atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .6, dmg: 17, par: 1, cd: 1.7, combo: 3, w: 2, rmax: 2.4, fin: { k: 'circle', r: 2.7, wind: .8, dmg: 28, par: 0, echo: 1.4 } },
           { k: 'toll', n: 1, speed: 6, gap: 0, gapT: .7, wind: 1.05, dmg: 22, par: 0, cd: 2.4, w: 1.1, rest: 1.0 },
           { k: 'cone', r: 3.2, arc: 70, wind: .8, dmg: 24, par: 1, lunge: .8, echo: 1.3, cd: 2, w: 1.1, rmax: 3.4 },
-          { k: 'leap', r: 2.3, wind: 1.2, dmg: 20, par: 0, cd: 2.6, w: 1.3, rmin: 4.5, trap: 1.1 }],
+          { k: 'leap', r: 2.3, wind: 1.2, dmg: 20, par: 0, cd: 2.6, w: 1.3, trap: 1.1 }],
     p2: { at: .5, msg: '깨진 종', spd: 1.15, rec: .35, atk: [
           { k: 'cone', r: 2.6, arc: 120, wind: .55, dmg: 18, par: 1, cd: 1.5, combo: 3, w: 2, rmax: 2.4, echo: 1.2, fin: { k: 'circle', r: 3, wind: .75, dmg: 30, par: 0, echo: 1.2 } },
           { k: 'toll', n: 2, speed: 7, gap: 90, gapT: .7, wind: .95, dmg: 24, par: 0, cd: 2.2, w: 1.2, echoAt: 2, rest: .9 },
           { k: 'cone', r: 3.4, arc: 70, wind: .7, dmg: 26, par: 1, lunge: .9, echo: 1.1, cd: 1.8, w: 1.1, rmax: 3.6 },
-          { k: 'leap', r: 2.6, wind: 1.05, dmg: 22, par: 0, cd: 2.2, w: 1.4, rmin: 4, trap: 1.3, after: 1 }] } },
+          { k: 'leap', r: 2.6, wind: 1.05, dmg: 22, par: 0, cd: 2.2, w: 1.4, trap: 1.3, after: 1 }] } },
   witch: { name: '재의 마녀 이셀', boss: 1, elite: 1, scale: 1.5, hp: 2300, brk: 400, spd: 2.2, r: .6, role: 'b', ranged: 1, dmgK: 1.35,   // 피해 ×1.35
     atk: [{ k: 'volley', n: 3, spread: 30, speed: 9, wind: .85, dmg: 17, par: 1, cd: 1.8, w: 2 },
           { k: 'mark', r: 1.6, n: 5, wind: 1.0, delay: 1.1, dmg: 24, par: 0, cd: 2.6, w: 1.4 },
@@ -166,7 +166,7 @@ const ETYPES = {
   oath: { name: '맹세를 깬 자', boss: 1, elite: 1, scale: 1.75, hp: 3128, brk: 460, spd: 3.0, r: .8, role: 'b', dmgK: 1.3, parN: 2, cdK: .65, rec: .28,   // 최종 보스: 피해 ×1.3, 패링 2번에 경직, 공격 간격 ×0.65
     atk: [{ k: 'cone', r: 2.5, arc: 110, wind: .5, dmg: 19, par: 1, cd: 1.3, combo: 3, w: 2.4, rmax: 2.4 },
           { k: 'line', r: 6, wind: .85, dmg: 32, par: 0, cd: 1.8, w: 1.2, rmin: 2.5 },
-          { k: 'leap', r: 2.8, wind: 1.05, dmg: 34, par: 0, cd: 2.2, w: 1, rmin: 4.5 },
+          { k: 'leap', r: 2.8, wind: 1.05, dmg: 34, par: 0, cd: 2.2, w: 1 },
           { k: 'volley', n: 5, spread: 50, speed: 10, wind: .7, dmg: 18, par: 1, cd: 1.8, w: .8, rmin: 4 },
           { k: 'cross', waves: 2, r: 6.2, wind: .85, dmg: 28, par: 0, cd: 2.6, w: .9, rmax: 4 },
           // 밀치기: 충격파로 멀리 밀어낸 뒤 곧바로 내려찍기(빨강) 또는 돌진(노랑)으로 쫓아옴
@@ -176,7 +176,7 @@ const ETYPES = {
           { k: 'cone', r: 2.6, arc: 120, wind: .45, dmg: 18, par: 1, cd: 1.2, combo: 4, w: 2.4, rmax: 2.4, fin: { k: 'circle', r: 3.2, wind: .8, dmg: 34, par: 0 } },
           { k: 'line', r: 7, wind: .75, dmg: 34, par: 0, cd: 1.6, w: 1.3, combo: 2 },   // 2단 돌진: 붙어 있어도 씀
           { k: 'ward', dur: 4.5, wind: .8, cd: .6, w: .5 },   // 불멸의 맹세: 잠시 모든 피해 무효, 그동안 더 빨라짐
-          { k: 'leap', r: 3, wind: .95, dmg: 36, par: 0, cd: 2, w: 1, rmin: 4, after: 1 },
+          { k: 'leap', r: 3, wind: .95, dmg: 36, par: 0, cd: 2, w: 1, after: 1 },
           { k: 'ring', n: 16, speed: 7, wind: .9, dmg: 20, par: 1, cd: 2, w: .8 },
           { k: 'volley', n: 6, spread: 66, speed: 11, wind: .65, dmg: 17, par: 1, cd: 1.6, w: .8, rmin: 4 },
           { k: 'cross', waves: 3, r: 7.2, wind: .75, dmg: 30, par: 0, cd: 2.3, w: 1, rmax: 4.5 },
