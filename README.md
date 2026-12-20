@@ -1,4 +1,4 @@
-# 잿빛 맹세 (Ashen Oath) — 모바일 쿼터뷰 액션 전투 프로토타입
+# 각인의 기사 (Knight of Brands) — 모바일 쿼터뷰 액션 전투 프로토타입
 
 브라우저에서 바로 플레이: **https://flying-brains.github.io/ashen-oath-proto/**
 
