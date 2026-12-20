@@ -468,10 +468,9 @@ function start(data) {
   $('fsGoB').addEventListener('click', () => { if (!fsEl()) toggleFs(); });
   // 모바일 가로: 메뉴 버튼(새로 시작·이어하기·계속 등)을 누를 때 전체화면도 함께 켬 (버튼 탭이어야 브라우저가 허용)
   document.addEventListener('click', e => {
-    const b = e.target.closest?.('.go, .pk, #mapS .n.can'); if (!b || /^(startFsB|pauseFsB|fsGoB)$/.test(b.id)) return;
+    const b = e.target.closest?.('.go, .pk, #mapS .n.can'); if (!b || /^(pauseFsB|fsGoB)$/.test(b.id)) return;
     if (fsGateNeeded()) toggleFs();
   }, true);
-  $('startFsB').addEventListener('click', () => { if (!fsEl()) toggleFs(); loadRun() ? continueRun() : play(); });
   document.addEventListener('fullscreenchange', syncFs); document.addEventListener('webkitfullscreenchange', syncFs);
   addEventListener('keydown', e => {
     if (e.code === 'KeyF' && !e.repeat) toggleFs();
