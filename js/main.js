@@ -228,7 +228,7 @@ function goTitle() {
 }
 
 // ---------- 보스 연습: 한 번이라도 만난 보스와 각인 없이 싸움 (막 1~3 배율) ----------
-const BOSS_KEY = 'ashen-oath-bosses', PRAC_LIST = ['warlord', 'witch', 'orden', 'varkus', 'kail', 'hunter', 'oath'];
+const BOSS_KEY = 'ashen-oath-bosses', PRAC_LIST = ['warlord', 'witch', 'orden', 'varkus', 'kail', 'hunter', 'goblin', 'oath'];
 const PRAC = { b: null, act: 0 };
 const seenBosses = () => { try { return JSON.parse(localStorage.getItem(BOSS_KEY) || '{}'); } catch (e) { return {}; } };
 function markBoss(b) { const s = seenBosses(); if (s[b]) return; s[b] = 1; try { localStorage.setItem(BOSS_KEY, JSON.stringify(s)); } catch (e) { } }

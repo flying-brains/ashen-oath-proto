@@ -111,6 +111,21 @@ const ETYPES = {
           { k: 'hop', wind: .28, cd: .4, near: 3, dmg: 24, burn: 3 },
           { k: 'cone', r: 2, arc: 100, wind: .45, dmg: 20, par: 1, cd: 1.1, w: 0, kick: 1 },
           { k: 'summon', sum: ['archer', 'hound'], wind: 1.0, cd: 3, w: .5, max: 3 }] } },
+  // 잿불 폭약쟁이 기즈: 거리를 벌리며 시한폭탄을 마구 던지는 고블린. 폭탄은 떨어진 뒤 심지가 다 타면 터짐(빨강).
+  // 큰 술통 폭탄은 때리면 굴러가 적에게 닿는 순간 터짐 → 되돌려 보내 큰 피해와 붕괴. 붙으면 발밑에 폭탄을 두고 뛰어 물러나고, 못 뛰면 단검(노랑)
+  goblin: { name: '잿불 폭약쟁이 기즈', boss: 1, elite: 1, scale: 1.65, hp: 1750, brk: 320, spd: 3.1, r: .6, role: 'b', ranged: 1,
+    atk: [{ k: 'toss', n: 3, r: 1.5, fly: .6, fuse: 1.05, wind: .55, dmg: 22, par: 0, cd: 1.2, w: 2.2 },
+          { k: 'string', n: 6, r: 1.25, gap: 1.35, fly: .5, fuse: .95, step: .16, wind: .75, dmg: 22, par: 0, cd: 2.1, w: 1.2 },
+          { k: 'keg', r: 3, fly: .8, fuse: 2.6, wind: .9, dmg: 38, par: 0, cd: 2.6, w: .9 },
+          { k: 'hop', wind: .3, cd: .5, near: 3, dmg: 22, bomb: 1 },
+          { k: 'cone', r: 1.9, arc: 110, wind: .45, dmg: 16, par: 1, cd: 1.1, w: 0, kick: 1 }],
+    p2: { at: .5, msg: '불붙은 폭약 가방', spd: 1.2, rec: .3, atk: [
+          { k: 'toss', n: 5, r: 1.5, fly: .55, fuse: 1.0, wind: .5, dmg: 23, par: 0, cd: 1.1, w: 2, burn: 2.5 },
+          { k: 'string', n: 6, r: 1.25, gap: 1.35, fly: .5, fuse: .9, step: .14, wind: .7, dmg: 23, par: 0, cd: 2, w: 1.2, fan: 2, spread: 36 },
+          { k: 'keg', r: 3, fly: .75, fuse: 2.4, wind: .85, dmg: 40, par: 0, cd: 2.4, w: .9, cluster: 5 },
+          { k: 'barrage', n: 12, r: 1.4, fly: .6, fuse: .9, step: .09, wind: 1.0, dmg: 24, par: 0, cd: 3, w: 1 },
+          { k: 'hop', wind: .28, cd: .4, near: 3.2, dmg: 24, bomb: 1, burn: 2.5 },
+          { k: 'cone', r: 1.9, arc: 110, wind: .42, dmg: 18, par: 1, cd: 1, w: 0, kick: 1 }] } },
   // 꺼진 화로의 짐승: 땅속으로 숨어 그림자로 쫓아와 솟구침, 꼬리 휩쓸기, 화로 숨결, 불기둥(남는 불 장판), 식은 껍질(피해 감소)
   varkus: { name: '꺼진 화로의 짐승 바르쿠스', boss: 1, elite: 1, scale: 2.0, hp: 2300, brk: 420, spd: 2.6, r: 1.0, role: 'b', hug: 2,   // 2초 넘게 붙어 있으면 몸을 털어 밀쳐냄
     atk: [{ k: 'cone', r: 2.6, arc: 120, wind: .65, dmg: 20, par: 1, cd: 1.6, combo: 2, w: 2, rmax: 2.4, fin: { k: 'circle', r: 2.9, wind: .8, dmg: 28, par: 0 } },
@@ -199,6 +214,7 @@ const ACTS = [
     ],
     alt: [{ g: [['varkus']], boss: 'varkus', sub: '그림자가 멈추면 곧 솟구칩니다' },
           { g: [['hunter'], ['skel', 'skel', 'shield'], ['hound', 'hound', 'skel']], boss: 'hunter', sub: '거리를 좁히면 뒤로 물러나며 덫을 깝니다' },
+          { g: [['goblin']], boss: 'goblin', sub: '큰 폭탄은 때려서 되돌려 보낼 수 있습니다' },
           { g: [['kail', 'sera']], boss: 'kail', title: '맹세의 두 증인 카일 & 세라', sub: '둘을 함께 쓰러뜨려야 끝납니다' }] },
   { sub: '3막', name: '맹세의 첨탑', theme: 2, hp: 1.8, dmg: 1.4, cd: .85, env: 'shard',
     story: '첨탑을 오른다. 맹세를 깬 자에게 무릎 꿇은 자들이 계단마다 길을 막는다. 하늘에서는 식은 빛의 파편이 떨어진다.',
@@ -522,6 +538,7 @@ function swingHit(H, sw, opts = {}) {
     for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && dist(first, e) < 1.7 + e.T.r) dealDamage(e, 6 + 6 * L, 6, { kb: 1, mom: 0, nocrit: 1, sw: sw2, hs: .01 });
     addFx({ k: 'ring', x: first.x, y: first.y, r0: .3, r1: 1.7, dur: .25, col: '#ffb35a' }); burst(first.x, first.y, 10, '#ffb35a', 4, 4);
   }
+  kickBombs(H);
   addFx({ k: 'slash', x: p.x, y: p.y, a: p.face, r: H.r, arc: H.arc, dur: H.heavy || opts.heavy ? .32 : .24, col: p.awaken > 0 ? '#ffd23f' : '#ff7a3a', heavy: H.heavy || opts.heavy });
   return n;
 }
@@ -1124,9 +1141,28 @@ function strike(e, A) {
     case 'hop': {      // 궁수장 물러서기: 내 반대쪽으로 크게 뛰고, 떠난 자리에 덫(곧 터짐)
       const away = angTo(p, e); let tx, ty, tries = 0;
       do { const a = away + rand(-.6, .6) + (tries > 10 ? rand(-1.5, 1.5) : 0), r = rand(5, 6.5); tx = e.x + Math.cos(a) * r; ty = e.y + Math.sin(a) * r; } while ((Math.abs(tx) > ARENA - 1.2 || Math.abs(ty) > ARENA - 1.2) && ++tries < 30);
-      addHazard(e.x, e.y, 1.6, .75, dmg, 'rain', e).burn = A.burn || 0;
+      if (A.bomb) lob(e, e.x, e.y, 1.6, .05, .85, dmg, { burn: A.burn }); else addHazard(e.x, e.y, 1.6, .75, dmg, 'rain', e).burn = A.burn || 0;
       e.hop = { x0: e.x, y0: e.y, x1: clamp(tx, -ARENA + 1, ARENA - 1), y1: clamp(ty, -ARENA + 1, ARENA - 1), t: 0, dur: .45 };
       burst(e.x, e.y, 16, '#8d8392', 3, 4); sfx('leap', e, 1.2); return;
+    }
+    case 'toss': {     // 폭약쟁이: 내 자리와 둘레에 시한폭탄
+      for (let i = 0; i < A.n; i++) { const a = rand(0, TAU), r = i ? rand(1.7, 3.3) : rand(0, .4); lob(e, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, A.r, A.fly + i * .05, A.fuse, dmg, { burn: A.burn }); }
+      sfx('leap', e, .8); return;
+    }
+    case 'string': {   // 폭약쟁이: 나를 지나 일렬로 깔리고, 가까운 쪽부터 차례로 터짐
+      const n = A.fan || 1, sp = (A.spread || 0) * Math.PI / 180;
+      for (let k = 0; k < n; k++) {
+        const a = angTo(e, p) + (n > 1 ? (k / (n - 1) - .5) * sp : 0);
+        for (let i = 0; i < A.n; i++) { const d = 1.6 + i * A.gap; lob(e, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, A.r, A.fly + i * .03, A.fuse + i * A.step, dmg); }
+      }
+      sfx('leap', e, 1); return;
+    }
+    case 'keg': {      // 폭약쟁이: 큰 술통 폭탄 (때리면 굴러감)
+      lob(e, p.x + rand(-.4, .4), p.y + rand(-.4, .4), A.r, A.fly, A.fuse, dmg, { big: 1, cluster: A.cluster }); sfx('leap', e, 1.4); return;
+    }
+    case 'barrage': {  // 폭약쟁이 2페이즈: 가방째 털어 사방에 폭탄 비
+      for (let i = 0; i < A.n; i++) { const a = i / A.n * TAU * 2.3 + rand(-.3, .3), r = i < 2 ? rand(0, 1) : 1.8 + i / A.n * 4.5; lob(e, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, A.r, A.fly + i * A.step, A.fuse, dmg); }
+      sfx('leap', e, 1.2); shake(2); return;
     }
     case 'ring': fireRing(e, A.n, A.speed, dmg, A.par); addLightFx(e.x, e.y, 4, '255,120,60', .8, .4); return;
     case 'mark': {
@@ -1302,7 +1338,48 @@ function updateZones(dt) {
 // 바닥 위험 지대: 표식이 차오르면 터짐 (언제나 빨강 = 패링 불가)
 // src: 보스가 깐 표식이면 그 보스 편(적)은 다치지 않고, 표식마다 예고음을 내지 않음
 function addHazard(x, y, r, delay, dmg, kind, src) { if (kind !== 'curse' && !src) sfx('hzw_' + kind, { x, y }); const h = { x: clamp(x, -ARENA + .3, ARENA - .3), y: clamp(y, -ARENA + .3, ARENA - .3), r, t: 0, wind: delay, dmg, kind, done: false, src, show: 0 }; G.hz.push(h); return h; }
-const HZ_COL = { rain: '#ffb35a', lance: '#ffe7a0', curse: '#c77dff', lava: '#ff7a3a', shard: '#bfe0ff', echo: '#ffd9a0', wave: '#ffd9a0' };
+// 시한폭탄: 던진 자리(x0,y0)에서 포물선으로 날아가 떨어진 뒤 심지가 타면 터짐. big = 큰 술통 (때리면 굴러감)
+function lob(e, x, y, r, fly, fuse, dmg, o = {}) {
+  const h = addHazard(x, y, r, fly + fuse, dmg, 'bomb', e);
+  Object.assign(h, { x0: e.x, y0: e.y, fly, big: o.big || 0, burn: o.burn || 0, cluster: o.cluster || 0, seed: rand(0, 9) });
+  return h;
+}
+// 큰 폭탄 걷어차기: 내 공격 범위 안에 떨어진 큰 폭탄은 바라보는 쪽(가까운 적 쪽으로 살짝 보정)으로 굴러감
+function kickBombs(H) {
+  const p = G.p;
+  for (const h of G.hz) {
+    if (h.kind !== 'bomb' || !h.big || h.done || h.kicked || h.t < h.fly) continue;
+    const d = dist(p, h);
+    if (d > H.r + .9 || (H.arc < 360 && d > .9 && Math.abs(angDiff(p.face, angTo(p, h))) > H.arc / 2 * Math.PI / 180 + .35)) continue;
+    let a = p.face; const T = G.en.filter(e => e.st !== 'dead' && e.st !== 'spawn' && !untouch(e)).sort((x, y) => dist(h, x) - dist(h, y)).find(e => Math.abs(angDiff(p.face, angTo(h, e))) < .7);
+    if (T) a = angTo(h, T);
+    h.kicked = true; h.vx = Math.cos(a) * 12; h.vy = Math.sin(a) * 12; h.wind = h.t + .9;
+    addText(h.x, h.y, '되받아침!', '#ffd23f'); sfx('block', h, 1.2); hitstop(.05); burst(h.x, h.y, 12, '#ffd23f', 3, 4);
+  }
+}
+function bombBlast(h) {
+  const p = G.p, big = h.big;
+  burst(h.x, h.y, big ? 46 : 22, '#ffb35a', big ? 8 : 5, big ? 9 : 6); burst(h.x, h.y, big ? 20 : 8, '#5a5048', 4, 4);
+  decal(h.x, h.y, 'scorch', h.r * .75);
+  addFx({ k: 'ring', x: h.x, y: h.y, r0: .3, r1: h.r + .3, dur: .25, col: h.kicked ? '#ffd23f' : '#ff8a5a' });
+  addLightFx(h.x, h.y, h.r + 2, '255,140,60', 1, big ? .45 : .3); sfx('boom', h, big ? 1.4 : .75); shake(big ? 8 : 3);
+  if (h.kicked) {   // 되받아친 폭탄: 적만 다침
+    const sw = ++G.swId;
+    for (const e of G.en) if (e.st !== 'dead' && e.st !== 'spawn' && !untouch(e) && dist(h, e) < h.r + e.T.r) dealDamage(e, e.T.boss ? 120 : 80, e.T.boss ? 160 : 60, { kb: 4, heavy: 1, mom: 10, sw, hs: .1, nocrit: 1 });
+    return;
+  }
+  if (h.burn) addBurn(h.x, h.y, h.r * .8, h.burn, h.src);
+  if (inHz(h, p)) resolvePlayerHit(h, h.dmg, 0, null);
+  if (h.cluster) for (let i = 0; i < h.cluster; i++) { const a = i / h.cluster * TAU + rand(-.3, .3), r = rand(2.6, 3.8); lob({ x: h.x, y: h.y }, h.x + Math.cos(a) * r, h.y + Math.sin(a) * r, 1.2, .45, .6, h.dmg * .55).src = h.src; }
+}
+function kickedTick(h, dt) {
+  h.x += h.vx * dt; h.y += h.vy * dt; const k = Math.pow(.25, dt); h.vx *= k; h.vy *= k;
+  if (Math.abs(h.x) > ARENA - .4) { h.x = clamp(h.x, -ARENA + .4, ARENA - .4); h.vx *= -.6; }
+  if (Math.abs(h.y) > ARENA - .4) { h.y = clamp(h.y, -ARENA + .4, ARENA - .4); h.vy *= -.6; }
+  if (G.en.some(e => e.st !== 'dead' && e.st !== 'spawn' && !untouch(e) && dist(h, e) < e.T.r + .7)) h.wind = h.t;   // 적에 닿으면 바로 터짐
+  if (Math.random() < .6) G.parts.push({ x: h.x, y: h.y, z: .5, vx: 0, vy: 0, vz: rand(.5, 1.5), life: 0, max: .4, col: '#ffd23f', size: 2.5 });
+}
+const HZ_COL = { bomb: '#ffb35a', rain: '#ffb35a', lance: '#ffe7a0', curse: '#c77dff', lava: '#ff7a3a', shard: '#bfe0ff', echo: '#ffd9a0', wave: '#ffd9a0' };
 function inHz(h, p) {
   const d = dist(h, p);
   if (!h.arc || h.arc >= 360) return d < h.r + .3;
@@ -1345,8 +1422,11 @@ function updateHazards(dt) {
       continue;
     }
     h.t += dt;
+    if (h.kicked && !h.done) kickedTick(h, dt);
+    if (h.kind === 'bomb' && !h.landed && h.t >= h.fly) { h.landed = true; burst(h.x, h.y, 6, '#8d8392', 2, 2); if (h.big) { sfx('slam', h, .6); sfx('fuse', h); shake(2); } }
     if (h.done || h.t < h.wind) continue;
     h.done = true;
+    if (h.kind === 'bomb') { bombBlast(h); continue; }
     burst(h.x, h.y, 14, HZ_COL[h.kind], 4, h.kind === 'lava' ? 8 : 5); if (h.kind !== 'echo') decal(h.x, h.y, 'scorch', h.r * .7);
     addLightFx(h.x, h.y, h.r + 1.5, h.kind === 'shard' ? '190,220,255' : h.kind === 'curse' ? '200,120,255' : h.kind === 'echo' ? '255,220,160' : '255,120,40', .9, .35); sfx(h.kind === 'echo' ? 'echo' : 'hz_' + h.kind, h); shake(2);
     if (h.kind === 'echo') addFx({ k: 'slash', x: h.x, y: h.y, a: h.face || 0, r: h.r, arc: h.arc || 360, dur: .22, col: '#ffd9a0', heavy: 1 });

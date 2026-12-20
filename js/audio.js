@@ -130,6 +130,7 @@ function sfxTel(e, A) {
   else if (A.k === 'hop') return;
   else if (A.k === 'rain' || A.k === 'net') sfx('telR', e, mul);
   else if (A.k === 'snipe') sfx('telY', e, mul * .8);
+  else if (A.k === 'toss' || A.k === 'string' || A.k === 'keg' || A.k === 'barrage') sfx('fuse', e, mul * .5);
   else sfx(A.par ? 'telY' : 'telR', e, mul);
 }
 const SFX = {

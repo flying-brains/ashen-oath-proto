@@ -170,7 +170,7 @@ function drawGround() {
     if (e.st !== 'wind') continue;
     const A = e.atk, f = clamp(e.t / A.wind, 0, 1), col = A.par ? '255,210,63' : '255,59,74';
     if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward' || A.k === 'hop') continue;   // 파고들기·껍질·무적: 바닥 표시 없음 (몸짓으로 보여 줌)
-    if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'rain' || A.k === 'link') {
+    if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'rain' || A.k === 'link' || BOMB_K[A.k]) {
       ctx.strokeStyle = `rgba(190,110,255,${.4 + f * .5})`; ctx.lineWidth = .08; ctx.setLineDash([.25, .15]);
       ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(G.t * 3); ctx.beginPath(); ctx.arc(0, 0, .7 + f * .6, 0, TAU); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
       continue;
@@ -249,6 +249,15 @@ function drawGround() {
       const arc = () => { ctx.beginPath(); if (g) ctx.arc(0, 0, h.r, h.gapA + g / 2, h.gapA - g / 2 + TAU); else ctx.arc(0, 0, h.r, 0, TAU); };
       ctx.strokeStyle = `rgba(255,59,74,${.22 * a})`; ctx.lineWidth = .9; arc(); ctx.stroke();
       ctx.strokeStyle = `rgba(255,217,160,${.85 * a})`; ctx.lineWidth = .14; arc(); ctx.stroke();
+      ctx.restore(); continue;
+    }
+    if (h.kind === 'bomb' && !h.done) {   // 시한폭탄: 떨어질 자리는 처음부터 보이고, 떨어진 뒤 심지가 타는 만큼 차오름. 되받아친 폭탄은 노랑
+      const f = clamp((h.t - h.fly) / (h.wind - h.fly), 0, 1), c = h.kicked ? '255,210,63' : '255,59,74';
+      ctx.save(); ctx.translate(h.x, h.y);
+      ctx.fillStyle = `rgba(${c},${h.landed ? .12 : .06})`; ctx.beginPath(); ctx.arc(0, 0, h.r, 0, TAU); ctx.fill();
+      if (h.landed) { ctx.fillStyle = `rgba(${c},${.15 + f * .35})`; ctx.beginPath(); ctx.arc(0, 0, h.r * f, 0, TAU); ctx.fill(); }
+      ctx.strokeStyle = `rgba(${c},${h.landed ? .9 : .45})`; ctx.lineWidth = h.big ? .12 : .08; ctx.setLineDash([.3, .18]); ctx.rotate(G.t * (h.big ? 1.2 : .5));
+      ctx.beginPath(); ctx.arc(0, 0, h.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       ctx.restore(); continue;
     }
     if (h.t < h.show) continue;   // 늦게 드러나는 표식 (십자 불길의 다음 갈래)
@@ -866,8 +875,35 @@ function drawBrazier(x, y) {
   ctx.restore();
 }
 
+const BOMB_K = { toss: 1, string: 1, keg: 1, barrage: 1 };
+// 시한폭탄 몸체: 날아가는 동안은 포물선 높이와 그림자, 떨어진 뒤에는 심지가 짧아지고 깜박임이 빨라짐
+function drawBombs(k) {
+  for (const h of G.hz) {
+    if (h.kind !== 'bomb' || h.done) continue;
+    const u = clamp(h.t / h.fly, 0, 1), x = h.landed ? h.x : lerp(h.x0, h.x, u), y = h.landed ? h.y : lerp(h.y0, h.y, u);
+    const z = h.landed ? 0 : Math.sin(Math.PI * u) * (1.2 + Math.hypot(h.x - h.x0, h.y - h.y0) * .25);
+    const [sx, sy] = iso(x, y), R = (h.big ? 13 : 9) * k, f = h.landed ? clamp((h.t - h.fly) / (h.wind - h.fly), 0, 1) : 0;
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(sx, sy, R * 1.1, R * .5, 0, 0, TAU); ctx.fill();
+    ctx.save(); ctx.translate(sx, sy - R * .9 - z * 34 * k); ctx.rotate(h.landed ? Math.sin(G.t * 30) * f * .12 : G.t * 9);
+    if (h.big) {   // 술통: 나무 몸통 + 쇠테 + 불씨 표식
+      ctx.fillStyle = '#5a3a24'; ctx.beginPath(); ctx.ellipse(0, 0, R, R * 1.05, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 1.2 * k; ctx.stroke();
+      ctx.strokeStyle = '#8a8e96'; ctx.lineWidth = 2 * k; for (const yy of [-.55, .55]) { ctx.beginPath(); ctx.moveTo(-R * .9, yy * R); ctx.quadraticCurveTo(0, yy * R + 3 * k, R * .9, yy * R); ctx.stroke(); }
+      ctx.fillStyle = '#ff7a3a'; ctx.beginPath(); ctx.arc(0, 0, R * .28, 0, TAU); ctx.fill();
+    } else {
+      ctx.fillStyle = '#2a2628'; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.arc(-R * .35, -R * .35, R * .3, 0, TAU); ctx.fill();
+    }
+    if (h.landed && Math.sin(G.t * (8 + f * 40)) > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,60,40,${.35 + f * .4})`; ctx.beginPath(); ctx.arc(0, 0, R * 1.05, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+    const L = R * (1.1 - f * .8);   // 심지: 탈수록 짧아짐
+    ctx.strokeStyle = '#c8a070'; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.moveTo(0, -R); ctx.quadraticCurveTo(L * .4, -R - L * .6, L * .5, -R - L); ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = h.kicked ? '#ffe070' : '#ffb35a'; ctx.beginPath(); ctx.arc(L * .5, -R - L, (2.5 + Math.random() * 2) * k, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+  }
+}
 function drawProjectiles() {
   const k = view.S / 48;
+  drawBombs(k);
   for (const b of G.proj) {
     const [sx, sy] = iso(b.x, b.y), a = dirToScreen(Math.atan2(b.vy, b.vx));
     if (b.kind === 'crescent') {
@@ -1081,7 +1117,7 @@ function collectLights() {
     else if (t === 'varkus') { if (e.under) addLight(e.x, e.y, 2.2, '255,110,40', e.surf ? .8 : .4, e.surf ? .12 : 0, 0); else if (!(e.shell > 0)) addLight(e.x, e.y, 3.2, '255,120,50', e.p2 ? .75 : .35 + Math.sin(G.t * 2.2) * .12, e.p2 ? .14 : 0, .6); }   // 갈라진 틈이 숨 쉬듯
     if (e.st === 'wind') {
       const A = e.atk, f = clamp(e.t / A.wind, 0, 1);
-      if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'rain' || A.k === 'link') { addLight(e.x, e.y, 2.6, '190,110,255', .4 + .5 * f, .15 * f, .5); continue; }
+      if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'rain' || A.k === 'link' || BOMB_K[A.k]) { addLight(e.x, e.y, 2.6, '190,110,255', .4 + .5 * f, .15 * f, .5); continue; }
       const col = A.par ? '255,210,63' : '255,59,74';
       if (A.k === 'leap') { addLight(e.tx, e.ty, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'toll') { addLight(e.x, e.y, 4.5, '255,200,120', .3 + .5 * f, .1 * f, 0); continue; }
