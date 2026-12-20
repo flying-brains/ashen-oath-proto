@@ -199,7 +199,7 @@ const ACTS = [
       { g: [['shield', 'shield', 'archer', 'archer'], ['hound', 'hound', 'hound', 'skel'], ['brute', 'skel']], sub: '투기장의 마지막 시험' },
       { g: [['warlord'], ['skel', 'skel'], ['skel', 'archer'], ['skel', 'skel'], ['hound', 'hound']], boss: 'warlord', sub: '멀어지면 도약해 내려찍습니다' },
     ],
-    alt: [{ g: [['orden'], ['skel', 'skel'], ['skel', 'archer'], ['hound', 'hound']], boss: 'orden', sub: '종소리 고리는 굴러서 통과하세요' }] },
+    alt: [{ g: [['orden']], boss: 'orden', sub: '종소리 고리는 굴러서 통과하세요' }] },
   { sub: '2막', name: '불타는 지하묘지', theme: 1, hp: 1.45, dmg: 1.2, cd: .92, env: 'lava',
     story: '투기장 아래, 불타는 지하묘지. 누군가 죽은 자들을 불씨로 일으켜 세우고 있다. 갈라진 바닥에서는 용암이 솟는다.',
     waves: [
