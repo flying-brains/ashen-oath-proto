@@ -120,7 +120,7 @@ const TAGS = {
 const OATH_NEED = 4;
 const OATHS = {
   parry: { id: 'oath_parry', name: '불굴의 맹세', desc: '패링에 성공하면 1.5초 동안 피해 무효, 다음 공격 3번이 치명타', max: 1, tag: 'parry', oath: 1 },
-  dodge: { id: 'oath_dodge', name: '잔영의 맹세', desc: '완벽 회피하면 그 자리에 잔영이 남아 주변을 3번 벰', max: 1, tag: 'dodge', oath: 1 },
+  dodge: { id: 'oath_dodge', name: '잔영의 맹세', desc: '완벽 회피하면 회피 1회를 돌려받고, 그 자리에 잔영이 남아 주변을 3번 벰', max: 1, tag: 'dodge', oath: 1 },
   exec:  { id: 'oath_exec', name: '심판의 맹세', desc: '처형하면 체력 15% 회복, 4초 동안 각성', max: 1, tag: 'exec', oath: 1 },
   mom:   { id: 'oath_mom', name: '불꽃의 맹세', desc: '스킬 재사용 대기 -40%, 스킬을 쓰면 기세 1/3칸을 돌려받음', max: 1, tag: 'mom', oath: 1 },
 };
