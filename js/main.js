@@ -2,10 +2,10 @@
 
 let last = 0, nextT = 0, paused = false, bannerT = 0;
 
-function showBanner(t, sub) {
+function showBanner(t, sub, dur = 1.8) {
   const b = $('banner'); b.textContent = t;
   if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); }
-  b.classList.add('on'); bannerT = 1.8;
+  b.classList.add('on'); bannerT = dur;
 }
 
 function handleQueue() {
@@ -46,7 +46,7 @@ function hud() {
   setv('momf', 's', (p.mom / 100).toFixed(3), (el, v) => el.style.transform = `scaleX(${v})`);
   setv('mom', 'f', p.mom >= 100, (el, v) => el.classList.toggle('full', v));
   const left = waveLeft(), A = ACTS[G.act], W = G.W || {}, col = G.run && G.run.pos && G.run.pos !== 'B' ? +G.run.pos.split('-')[0] + 1 : 0;
-  setv('wave', 't', `${G.act}|${G.run && G.run.pos}|${W.elite}|${left}|${!!G.dev}|${!!G.tut}`, el => { if (G.tut) { el.textContent = '수련장'; return; } el.textContent = `${G.dev ? (G.dev.prac ? '보스 연습 · ' : '테스트 · ') : ''}${A.sub} · ${W.boss ? '보스' : `${W.elite ? '정예' : '전투'}${col ? ` ${col} / 6` : ''}`}`; const s = document.createElement('small'); s.textContent = left ? `남은 적 ${left}` : '정리 완료'; el.appendChild(s); });
+  setv('wave', 't', `${G.act}|${G.run && G.run.pos}|${W.elite}|${left}|${waveGoal()}|${!!G.dev}|${!!G.tut}`, el => { if (G.tut) { el.textContent = '수련장'; return; } el.textContent = `${G.dev ? (G.dev.prac ? '보스 연습 · ' : '테스트 · ') : ''}${A.sub} · ${W.boss ? '보스' : `${W.elite ? '정예' : '전투'}${col ? ` ${col} / 6` : ''}`}`; const s = document.createElement('small'); s.textContent = waveGoal() || left ? waveGoal() || `남은 적 ${left}` : '정리 완료'; el.appendChild(s); });
   const bosses = G.en.filter(e => e.T.boss && e.st !== 'dead');   // 쌍둥이는 체력바 둘
   [['boss', ''], ['boss2', '2']].forEach(([id, n], i) => {
     const boss = bosses[i]; setv(id, 'on', !!boss, (el, v) => el.classList.toggle('hide', !v));
@@ -186,7 +186,7 @@ function nodeDone() {
 }
 
 // ---------- 개발자 테스트: 고른 적과 바로 싸움 (판·저장과 무관) ----------
-const DEV = { t: 'brute', n: 1, act: 0, god: false, perks: {} };
+const DEV = { t: 'brute', n: 1, act: 0, god: false, perks: {}, sp: '' };
 function devOpen() {
   G.dev = null; G.run = null; G.tut = null; clearTutUi(); paused = false; hideOv(); G.mode = 'dev';
   G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide'); $('boss2').classList.add('hide');
@@ -197,8 +197,9 @@ function devOpen() {
       b.addEventListener('click', () => { DEV[key] = v; sfx('ui'); devOpen(); }); box.appendChild(b);
     }
   };
-  chips('devE', Object.keys(ETYPES).filter(k => !ETYPES[k].tut).map(k => [k, ETYPES[k].name, ETYPES[k].boss ? 'boss' : '']), 't');
+  chips('devE', Object.keys(ETYPES).filter(k => !ETYPES[k].tut && !ETYPES[k].still).map(k => [k, ETYPES[k].name, ETYPES[k].boss ? 'boss' : '']), 't');
   chips('devN', [1, 2, 3, 5].map(n => [n, '×' + n]), 'n');
+  chips('devS', [['', '없음'], ...Object.keys(OBJS).map(k => ['obj:' + k, OBJS[k].n]), ...Object.keys(FORMS).map(k => ['form:' + k, FORMS[k].n]), ...Object.keys(MODS).map(k => ['mod:' + k, MODS[k].n])], 'sp');
   chips('devA', ACTS.map((A, i) => [i, A.sub]), 'act');
   const pb = $('devP'); pb.textContent = '';   // 각인: 누를 때마다 단계 +1, 최대에서 한 번 더 누르면 해제
   for (const P of [...PERKS, ...Object.values(OATHS)]) {
@@ -212,8 +213,9 @@ function devOpen() {
 }
 function devFight() {
   const T = ETYPES[DEV.t], n = T.boss ? 1 : DEV.n;
-  audioInit(); newGame(); beginAct(DEV.act); G.run = null; G.dev = Object.assign({}, DEV);
+  audioInit(); newGame(); beginAct(DEV.sp ? clamp(DEV.act, 1, 2) : DEV.act); G.run = null; G.dev = Object.assign({}, DEV);
   for (const [id, lv] of Object.entries(DEV.perks)) for (let i = 0; i < lv; i++) applyPerk(id); cam.x = cam.y = 0; paused = false; hideOv(); G.mode = 'play';
+  if (DEV.sp) { const [a, b] = DEV.sp.split(':'), act = clamp(DEV.act, 1, 2), sd = Math.floor(Math.random() * 1e6); startWave(makeSpecial(genEncounter(sd, act, 3, false), act, { [a]: b }, mkRng(sd))); return; }   // 특수 전투 (고른 적 대신 무작위 구성)
   const MB = T.boss && MID_BOSSES.find(W => W.g[0].includes(DEV.t)), bk = MB && MB.home !== DEV.act ? bossScale(MB.home, DEV.act) : null;   // 고른 막에 맞춘 보스 배율
   const bkTxt = bk ? ` · ${ACTS[DEV.act].sub} 배율` : '';
   if (T.twin) { const k = T.twin === 'sera' ? 'kail' : 'sera'; startWave({ g: [['kail', 'sera']], boss: k, bk, title: '맹세의 두 증인 카일 & 세라', sub: `테스트${bkTxt}${DEV.god ? ' · 무적' : ''}` }); return; }   // 쌍둥이는 언제나 둘 다
@@ -270,7 +272,9 @@ function waveDone() {
     return;
   }
   const node = R.pos && runMap().all[R.pos], dry = k === 'fight' && node && ashOnly(node);   // 재만 주는 전투
-  const ash = k === 'ghost' ? 50 : k === 'elite' ? 45 + Math.floor(Math.random() * 10) : dry ? 38 + Math.floor(Math.random() * 10) : 16 + Math.floor(Math.random() * 10);
+  const M = MODS[W.mod], bonus = (M ? M.ash : 0) + (W.obj ? OBJS[W.obj].ash : 0);   // 특수 전투는 재를 더 줌
+  const base = k === 'ghost' ? 50 : k === 'elite' ? 45 + Math.floor(Math.random() * 10) : dry ? 38 + Math.floor(Math.random() * 10) : 16 + Math.floor(Math.random() * 10);
+  const ash = base * (M && M.x2 ? 2 : 1) + bonus;
   gainAsh(ash);
   const sub = `${W.elite ? '정예' : '전투'} 승리 · 재 +${ash}`;
   if (dry) { showBanner(`재 +${ash}`, '이 전투는 각인 없이 재만 남겼습니다'); sfx('ui'); setTimeout(nodeDone, 1300); return; }

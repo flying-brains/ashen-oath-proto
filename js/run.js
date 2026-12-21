@@ -100,6 +100,42 @@ function genEncounter(seed, act, col, elite, salt = 0) {
   }
   return { g: groups, elite: !!elite, hpK: elite ? 1.15 : 1 };
 }
+// ---------- 특수 전투 (2막부터, 일반 전투 칸만): 목표(제단 파괴·사냥), 등장 방식, 변형 규칙 ----------
+const MODS = {
+  fog: { n: '짙은 안개', d: '멀리 있는 적이 보이지 않습니다', ash: 12 },
+  volatile: { n: '불안정한 불씨', d: '쓰러진 적이 잠시 뒤 터집니다', ash: 12 },
+  frenzy: { n: '광란', d: '적이 빠르고 사납지만 체력이 낮습니다', ash: 12 },
+  blood: { n: '피의 달', d: '적의 공격이 더 아프지만 재를 두 배로 줍니다', ash: 0, x2: 1 },
+};
+const FORMS = {
+  ambush: { n: '매복', d: '시작부터 사방에서 포위됩니다' },
+  flood: { n: '총공세', d: '적이 한꺼번에 몰려옵니다' },
+  duo: { n: '두 강자', d: '강한 적 둘만 상대합니다' },
+};
+const OBJS = {
+  altar: { n: '제단 파괴', d: '적을 불러내는 제단 3개를 부수면 이깁니다', ash: 10 },
+  hunt: { n: '사냥', d: '표식이 붙은 대장을 쓰러뜨리면 나머지도 무너집니다', ash: 10 },
+};
+const isHeavy = t => !!HEAVY_T[t];
+// W(genEncounter 결과)를 특수 전투로 바꿈. S: { obj } 또는 { form?, mod? }
+function makeSpecial(W, act, S, r) {
+  const O = OBJS[S.obj], F = FORMS[S.form], M = MODS[S.mod], light = W.g.map(g => g.filter(t => !isHeavy(t) && t !== 'priest'));
+  Object.assign(W, S, { title: [O, F, M].filter(Boolean).map(x => x.n).join(' · '), sub: [O, F, M].filter(Boolean).map(x => x.d).join(' · ') });
+  if (S.obj === 'altar') { W.g = [light[0].slice(0, 3)]; W.pool = act >= 2 ? ['skel', 'ghoul', 'hound', 'archer', 'shield'] : ['skel', 'skel', 'ghoul', 'hound', 'archer']; }
+  if (S.obj === 'hunt') { W.chief = act >= 2 ? 'knight' : 'brute'; W.g = [[W.chief, ...light[0].slice(0, 3)], light[1], light[2]].filter(g => g.length); }
+  if (S.form === 'ambush') W.g = [W.g[0].concat(W.g[1]).slice(0, 7), W.g[2]];
+  if (S.form === 'flood') { let h = 0; W.g = [W.g.flat().filter(t => !isHeavy(t) || !h++).slice(0, 9)]; }
+  if (S.form === 'duo') W.g = [act >= 2 ? rpick(r, [['knight', 'knight'], ['knight', 'brute'], ['brute', 'brute']]) : ['brute', 'brute']];
+  return W;
+}
+// 칸마다 시드로 정해짐: 목표 30%, 나머지는 등장 방식 40%·변형 규칙 40%를 따로 굴림 (겹칠 수 있음)
+function rollSpecial(seed, act, node) {
+  if (act < 1 || node.k !== 'fight') return null;
+  const h = n => hash01(seed, act, node.c, node.i, 500 + n), at = (o, x) => { const k = Object.keys(o); return k[Math.floor(x * k.length)]; };
+  if (h(0) < .3) return { obj: at(OBJS, h(1)) };
+  const S = {}; if (h(2) < .4) S.form = at(FORMS, h(3)); if (h(4) < .4) S.mod = at(MODS, h(5)); if (S.form === 'flood' && S.mod === 'frenzy') S.mod = 'fog';   // 총공세 + 광란은 너무 어려워 안개로 바꿈
+  return S.form || S.mod ? S : null;
+}
 // 처음 보는 적이면 요령을 알려 줌 (판이 바뀌어도 한 번 본 적은 다시 안내하지 않음)
 const SEEN_KEY = 'ashen-oath-seen';
 function encounterSub(W) {
@@ -217,7 +253,8 @@ function nodeEncounter(node) {
     const W = bossWave(runBosses(R.seed)[R.act]);
     return Object.assign({ hpK: 1 }, W, { g: W.g.map(x => x.slice()), bk: W.home === R.act ? null : bossScale(W.home, R.act) });
   }
-  return genEncounter(R.seed, R.act, node.c, node.k === 'elite', node.i + (node.salt || 0));
+  const W = genEncounter(R.seed, R.act, node.c, node.k === 'elite', node.i + (node.salt || 0)), S = rollSpecial(R.seed, R.act, node);
+  return S ? makeSpecial(W, R.act, S, mkRng(R.seed * 7 + R.act * 101 + node.c * 13 + node.i)) : W;
 }
 
 // ---------- 사건 ----------

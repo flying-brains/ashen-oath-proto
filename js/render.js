@@ -634,7 +634,35 @@ function flashCell(img, c, a, col = '#fff') {
   g.drawImage(img, c[1], c[2], c[3], c[4], 0, 0, c[3], c[4]); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c[3], c[4]);
   const ga = ctx.globalAlpha; ctx.globalAlpha *= a; ctx.drawImage(flashCv, 0, 0, c[3], c[4], -c[5], -c[6], c[3], c[4]); ctx.globalAlpha = ga;
 }
+// 불씨 제단: 돌 받침 위 그릇에서 타는 보랏빛 불. 맞을수록 금이 가고 불이 작아짐
+function drawAltar(e) {
+  const [sx, sy] = iso(e.x, e.y), k = view.S / 48 * e.T.scale, hp = clamp(e.hp / e.maxHp, 0, 1), t = G.t + e.id;
+  ctx.save(); ctx.translate(sx, sy); ctx.scale(k, k);
+  if (e.st === 'spawn') { const f = Math.min(1, e.t / .7); ctx.globalAlpha = f; ctx.translate(0, (1 - f) * 14); }
+  if (e.st === 'dead') { ctx.globalAlpha = Math.max(0, 1 - e.t / .7); ctx.translate(0, e.t * 14); }
+  if (e.flash > 0) ctx.translate(Math.sin(G.t * 90) * 1.5, 0);
+  poly([-20, 0, 0, -10, 20, 0, 0, 10], '#2b2530'); poly([-20, 0, 0, 10, 0, 15, -20, 5], '#1c1820'); poly([20, 0, 0, 10, 0, 15, 20, 5], '#141118');
+  poly([-11, -2, -8, -26, 0, -22, 0, 4], fl(e, '#4a4352')); poly([11, -2, 8, -26, 0, -22, 0, 4], fl(e, '#332d3a'));
+  poly([-15, -28, 0, -21, 0, -16, -13, -23], fl(e, '#5a5264')); poly([15, -28, 0, -21, 0, -16, 13, -23], fl(e, '#3f3848')); poly([-15, -28, 0, -35, 15, -28, 0, -21], fl(e, '#241d2c'));
+  ctx.strokeStyle = `rgba(200,120,255,${.55 + Math.sin(t * 3) * .25})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-6, -16); ctx.lineTo(-4, -10); ctx.lineTo(-7, -5); ctx.moveTo(5, -15); ctx.lineTo(4, -8); ctx.lineTo(7, -4); ctx.stroke();
+  if (hp < .7) { ctx.strokeStyle = '#0b080f'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-9, -24); ctx.lineTo(-3, -14); ctx.lineTo(-8, -3); if (hp < .35) { ctx.moveTo(9, -24); ctx.lineTo(3, -12); ctx.lineTo(8, -2); } ctx.stroke(); }
+  if (e.st !== 'dead') {
+    ctx.globalCompositeOperation = 'lighter'; const h = .55 + hp * .45;
+    circ(0, -36, 15 * h, 'rgba(150,70,255,.2)');
+    for (let i = 0; i < 3; i++) { const w = (8 - i * 2.2) * h, H = (24 - i * 6 + Math.sin(t * (9 + i * 3)) * 3) * h, x = Math.sin(t * (6 + i)) * 1.5; ctx.fillStyle = ['rgba(120,50,220,.75)', 'rgba(190,110,255,.8)', 'rgba(240,215,255,.9)'][i]; ctx.beginPath(); ctx.moveTo(-w, -28); ctx.quadraticCurveTo(-w, -28 - H * .5, x, -28 - H); ctx.quadraticCurveTo(w, -28 - H * .5, w, -28); ctx.quadraticCurveTo(0, -24, -w, -28); ctx.fill(); }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.restore();
+}
+// 짙은 안개: 플레이어 주변만 보임. 투사체와 공격 경고(!)는 안개 위에 그려 피할 수 있게 함
+const FOG_R = 5;
+function drawFog() {
+  const [sx, sy] = iso(G.p.x, G.p.y), S = view.S, R = FOG_R * S * 1.25, g = ctx.createRadialGradient(0, 0, R * .45, 0, 0, R);
+  g.addColorStop(0, 'rgba(38,36,48,0)'); g.addColorStop(.6, 'rgba(38,36,48,.7)'); g.addColorStop(1, 'rgba(38,36,48,.97)');
+  ctx.save(); ctx.translate(sx, sy - S * .3); ctx.scale(1, .7); ctx.fillStyle = g; ctx.fillRect(-view.W * 2, -view.H * 3, view.W * 4, view.H * 6); ctx.restore();
+}
 function drawEnemy(e) {
+  if (e.T.still) return drawAltar(e);
   if (e.under) return;   // 땅속: 바닥의 흙더미만 (drawBurrow)
   const T = e.T, t = T.draw || e.type, M = ES && ES.types[t];
   if (!M || !esReady()) return drawEnemyShape(e);
@@ -842,13 +870,18 @@ function drawEnemyUI(e) {
     return;
   }
   if (e.st === 'dead' || e.st === 'spawn' || e.under) return;
+  if (G.W && G.W.mod === 'fog' && e.st !== 'wind' && dist(e, G.p) > FOG_R) return;   // 안개 속 적은 체력바도 숨김
   const [sx, sy] = iso(e.x, e.y), k = view.S / 48, T = e.T, sc = T.scale || (T.elite ? 1.55 : 1), top = sy - (44 * sc + 18 + (e.z || 0) * 34 * sc) * k;
   const W = (T.elite ? 60 : 34) * k;
   if (!T.boss && (e.hp < e.maxHp || e.brk < e.maxBrk || T.elite || e.st === 'broken')) {
     ctx.fillStyle = '#000a'; ctx.fillRect(sx - W / 2 - 1, top - 1, W + 2, 8 * k + 2);
     ctx.fillStyle = '#c3202e'; ctx.fillRect(sx - W / 2, top, W * Math.max(0, e.hp / e.maxHp), 5 * k);
     const bf = e.st === 'broken' ? 1 - e.t / e.bdur : e.brk / e.maxBrk;
-    ctx.fillStyle = e.st === 'broken' ? '#ffd23f' : '#9fc3ff'; ctx.fillRect(sx - W / 2, top + 5.5 * k, W * Math.max(0, bf), 2.5 * k);
+    if (!T.still) { ctx.fillStyle = e.st === 'broken' ? '#ffd23f' : '#9fc3ff'; ctx.fillRect(sx - W / 2, top + 5.5 * k, W * Math.max(0, bf), 2.5 * k); }
+  }
+  if (e.chief && e.st !== 'broken' && e.st !== 'wind') {   // 사냥 대상 표식
+    const y = top - (13 + Math.sin(G.t * 5) * 2) * k; poly([sx - 9 * k, y - 8 * k, sx + 9 * k, y - 8 * k, sx, y + 6 * k], '#ff6a4a');
+    ctx.fillStyle = '#ffd9c8'; ctx.font = `${Math.round(11 * k)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('대장', sx, y - 15 * k);
   }
   if (e.st === 'wind' && !['mark', 'blink', 'summon'].includes(e.atk.k)) {
     const red = !e.atk.par, r = (8 + Math.sin(G.t * 25) * 1) * k, y = top - 12 * k;
@@ -976,7 +1009,7 @@ function drawEdgeMarks() {
     const [sx, sy] = iso(e.x, e.y), dx = sx - cx, dy = sy - 20 - cy;
     const s = Math.min((cx - m) / Math.abs(dx || 1), (cy - m) / Math.abs(dy || 1)), x = cx + dx * s, y = cy + dy * s, a = Math.atan2(dy, dx);
     const hot = e.st === 'wind', r = hot ? 12 + Math.sin(G.t * 25) * 2 : 8;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(a); poly([r, 0, -r * .7, -r * .8, -r * .7, r * .8], hot ? (e.atk.par ? '#ffd23f' : '#ff3b4a') : 'rgba(230,220,200,.55)'); ctx.restore();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); poly([r, 0, -r * .7, -r * .8, -r * .7, r * .8], hot ? (e.atk.par ? '#ffd23f' : '#ff3b4a') : e.chief ? '#ff6a4a' : e.T.still ? '#be6eff' : 'rgba(230,220,200,.55)'); ctx.restore();
   }
 }
 // 가장자리 어둡게: 1/4 크기로 구워 늘려 찍음
@@ -1108,7 +1141,8 @@ function collectLights() {
   for (const e of G.en) {
     if (e.st === 'dead') continue;
     const t = e.T.draw || e.type;
-    if (t === 'caster') addLight(e.x, e.y, 2, '190,110,255', .45, .06, .9);
+    if (t === 'altar') addLight(e.x, e.y, 3.4 + Math.sin(G.t * 8 + e.id) * .2, '190,110,255', .75, .14, .9);
+    else if (t === 'caster') addLight(e.x, e.y, 2, '190,110,255', .45, .06, .9);
     else if (t === 'ghoul' || t === 'hound') addLight(e.x, e.y, 1.4, '255,120,50', .35);
     else if (t === 'witch') addLight(e.x, e.y, 3.5, '255,120,60', .6, .1, .9);
     else if (t === 'orden') addLight(e.x, e.y, 3, '255,170,90', e.p2 ? .65 : .4, e.p2 ? .1 : 0, .9);   // 금 간 종에서 새는 빛
@@ -1182,6 +1216,7 @@ function render(rdt) {
   for (const [x, y] of BRAZIERS) list.push([x + y, () => drawBrazier(x, y)]);
   for (const [x, y, h, b] of PILLARS) list.push([x + y, () => drawPillar(x, y, h, b)]);
   list.sort((a, b) => a[0] - b[0]); for (const [, f] of list) f();
+  if (G.W && G.W.mod === 'fog' && G.mode === 'play') drawFog();
   drawLinks(); drawProjectiles(); drawParticles(false);
   if (settings.fx) { lightPass(); sampleGhost(G.p); drawGhosts(); }
   drawPlayerXray();

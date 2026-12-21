@@ -34,6 +34,7 @@ const ETYPES = {
   brute: { name: '광전사', hp: 420, brk: 170, spd: 2.4, r: .75, role: 'm', elite: 1,
     atk: [{ k: 'circle', r: 2.7, wind: 1.15, dmg: 38, par: 0, cd: 2.4 },
           { k: 'cone', r: 2.3, arc: 120, wind: .65, dmg: 24, par: 1, cd: 1.8, combo: 3 }] },
+  altar: { name: '불씨 제단', hp: 150, brk: 999, spd: 0, r: .7, role: 'still', elite: 1, still: 1, scale: 1.3, atk: [] },   // 제단 파괴 전투: 움직이지 않고 적을 불러냄
   hound: { name: '잿불 사냥개', hp: 36, brk: 24, spd: 3.4, r: .45, role: 'm',
     atk: [{ k: 'line', r: 4.2, wind: .6, dmg: 16, par: 1, cd: 2.4 }] },
   ghoul: { name: '잿불 구울', hp: 40, brk: 28, spd: 2.5, r: .45, role: 'm', notok: 1,
@@ -818,6 +819,7 @@ function dealDamage(e, dmg, brk, o = {}) {
     if (p.awaken > 0) brk *= 1.5;
   }
   if (T.boss) brk *= .5;   // 보스는 붕괴 저항
+  if (T.still) brk = 0;
   if (e.st === 'broken' && !o.exec) dmg *= 1.5;
   const shell = e.shell > 0 && e.st !== 'broken' && !o.exec;   // 식은 껍질: 피해는 크게 줄지만 붕괴는 그대로 (강공격은 더 잘 깸)
   if (shell) { dmg *= .3; if (o.heavy) brk *= 1.4; }
@@ -832,7 +834,7 @@ function dealDamage(e, dmg, brk, o = {}) {
   }
   addNum(e.x, e.y, dmg, o.exec ? 'exec' : crit ? 'crit' : blocked || shell ? 'block' : 'n');
   if (!o.dot) { burst(e.x, e.y, blocked ? 6 : o.heavy ? 10 : 5, blocked ? '#cfe3ff' : '#ffb35a', 4, 3); addFx({ k: 'spark', x: e.x, y: e.y, dur: .14, blk: blocked }); }
-  if (o.kb && !(T.elite && e.st === 'wind' && !o.stun)) { const a = angTo(p, e), k = o.kb * (T.boss ? .15 : T.elite ? .35 : blocked ? .4 : 1); e.kx = Math.cos(a) * k; e.ky = Math.sin(a) * k; }
+  if (o.kb && !T.still && !(T.elite && e.st === 'wind' && !o.stun)) { const a = angTo(p, e), k = o.kb * (T.boss ? .15 : T.elite ? .35 : blocked ? .4 : 1); e.kx = Math.cos(a) * k; e.ky = Math.sin(a) * k; }
   if (!o.dot) { hitstop(o.hs || .03); sfx(blocked ? 'block' : o.heavy ? 'heavy' : 'hit', e); hbuzz(o.heavy ? 28 : 10); }
   // 보스 페이즈 전환
   if (T.p2 && !e.p2 && e.hp > 0 && e.hp <= e.maxHp * T.p2.at) { enterPhase(e); return; }
@@ -885,6 +887,7 @@ function killEnemy(e, quiet) {
     addText(e.x, e.y, '격파', '#ffd23f', true); burst(e.x, e.y, 80, '#ffb35a', 7, 9);
     decal(e.x, e.y, 'scorch', 3); addLightFx(e.x, e.y, 9, '255,200,90', 1, 1.2);
   }
+  if (!quiet) specialKill(e);
 }
 function enterPhase(e) {
   const P = e.T.p2;
@@ -895,17 +898,23 @@ function enterPhase(e) {
 }
 
 // ---------- 적 ----------
-function spawnEnemy(type, near) {
+function spawnEnemy(type, near, at) {
   const T = ETYPES[type], p = G.p, A = ACTS[G.act]; let x, y, tries = 0;
   const c = near || p, d0 = near ? 1.4 : T.boss ? 6 : 6, d1 = near ? 2.6 : T.boss ? 7 : 8.5;
   do { const a = rand(0, TAU), d = rand(d0, d1); x = c.x + Math.cos(a) * d; y = c.y + Math.sin(a) * d; tries++; }
   while ((Math.abs(x) > ARENA - .5 || Math.abs(y) > ARENA - .5) && tries < 30);
+  if (at) { x = at.x; y = at.y; }
   x = clamp(x, -ARENA + .5, ARENA - .5); y = clamp(y, -ARENA + .5, ARENA - .5);
   const bk = T.boss && G.W && G.W.bk;   // 중간 보스가 원래 막이 아닌 곳에 나오면 그 막에 맞춘 배율
   const hp = Math.round(T.hp * (T.boss ? (bk ? bk.hp : 1) : A.hp * ((G.W && G.W.hpK) || 1))), brk = Math.round(T.brk * (bk ? bk.brk : 1));
   G.en.push({ id: ++eid, type, T, x, y, hp, maxHp: hp, brk, maxBrk: brk, st: 'spawn', t: 0, cd: rand(.6, 1.6),
     face: angTo({ x, y }, p), atk: null, tok: null, kx: 0, ky: 0, flash: 0, orbit: Math.random() < .5 ? 1 : -1, lastHit: -9, walk: rand(0, 9), held: 0,
     dmgMul: T.boss ? (bk ? bk.dmg : 1) * (T.dmgK || 1) : A.dmg, cdMul: T.boss ? (bk ? bk.cd : 1) * (T.cdK || 1) : A.cd, atks: T.atk, bdur: 4, z: 0, minion: !!near });
+  const e = G.en[G.en.length - 1], W = G.W || {};
+  if (T.still) { e.hx = x; e.hy = y; }
+  if (W.mod === 'frenzy') { e.hp = e.maxHp = Math.round(e.hp * .6); e.spdMul = 1.2; e.cdMul *= .85; }
+  if (W.mod === 'blood') e.dmgMul *= 1.3;
+  if (W.chief === type && !G.chiefOn) { G.chiefOn = true; e.chief = 1; e.hp = e.maxHp = Math.round(e.hp * 1.2); addText(x, y, '대장', '#ff9a6a', true); }
   burst(x, y, 16, '#ff7a3a', 2, 5); if (!T.boss) sfx('spawn', { x, y });
   if (T.boss) { G.en[G.en.length - 1].cd = 1.6; addLightFx(x, y, 6, '255,120,60', 1, 1); shake(5); }
 }
@@ -977,6 +986,7 @@ function updateEnemy(e, dt) {
   }
   if (e.st !== 'broken' && e.st !== 'dead' && G.t - e.lastHit > 3) e.brk = Math.min(e.maxBrk, e.brk + e.maxBrk * .1 * dt);
   const d = dist(e, p), a = angTo(e, p);
+  if (T.still && e.st !== 'dead' && e.st !== 'spawn') { e.st = 'move'; e.x = e.hx; e.y = e.hy; e.kx = e.ky = 0; e.mark = 0; return; }
   switch (e.st) {
     case 'dead': if (e.t > .7) e.remove = true; return;
     case 'spawn': turn(e, a, 6, dt); if (e.t > .7) { e.st = 'move'; e.t = 0; } return;
@@ -1048,38 +1058,38 @@ function updateEnemy(e, dt) {
     if (!e.tok && !T.notok && e.cd <= 0 && G.tokens.m < 2) { e.tok = 'm'; G.tokens.m++; e.held = 0; }
     if (e.tok || (T.notok && e.cd <= 0)) {
       e.held += dt;
-      if (d > A.r * .8) emove(e, a, T.spd, dt);
+      if (d > A.r * .8) emove(e, a, T.spd * (e.spdMul || 1), dt);
       else { e.pick = undefined; startWind(e, A); }
       if (e.held > 5) { releaseTok(e); e.cd = 1; }      // 너무 오래 쥐면 토큰 반납
     } else {
       // 토큰이 없으면 거리를 두고 맴돌며 위협
       const rad = d > 3.8 ? 1 : d < 2.8 ? -1 : 0, tan = a + Math.PI / 2 * e.orbit;
-      e.x += (Math.cos(a) * rad + Math.cos(tan) * .6) * T.spd * .55 * dt; e.y += (Math.sin(a) * rad + Math.sin(tan) * .6) * T.spd * .55 * dt; e.walk += T.spd * .5 * dt;
+      e.x += (Math.cos(a) * rad + Math.cos(tan) * .6) * T.spd * (e.spdMul || 1) * .55 * dt; e.y += (Math.sin(a) * rad + Math.sin(tan) * .6) * T.spd * (e.spdMul || 1) * .55 * dt; e.walk += T.spd * (e.spdMul || 1) * .5 * dt;
     }
   } else {
     const vis = onScreen(e.x, e.y, -24);
     if (T.priest) { priestThink(e, d, a, dt, vis); return; }
-    if (d < 4.5) emove(e, a + Math.PI, T.spd, dt);
-    else if (d > 7.5 || !vis) emove(e, a, T.spd, dt);
-    else { const tan = a + Math.PI / 2 * e.orbit; emove(e, tan, T.spd * .3, dt); }
+    if (d < 4.5) emove(e, a + Math.PI, T.spd * (e.spdMul || 1), dt);
+    else if (d > 7.5 || !vis) emove(e, a, T.spd * (e.spdMul || 1), dt);
+    else { const tan = a + Math.PI / 2 * e.orbit; emove(e, tan, T.spd * (e.spdMul || 1) * .3, dt); }
     // 화면 밖에서는 원거리 공격 금지
     if (e.cd <= 0 && !e.tok && G.tokens.r < 1 && vis && d < 9.5) { e.tok = 'r'; G.tokens.r++; startWind(e, T.atk[0]); }
   }
 }
 // 재의 사제: 거리를 두며 아군 하나에 사슬을 검. 사슬이 걸려 있으면 공격하지 않고, 아군이 없을 때만 표식
-const linkable = (q, e) => q !== e && !q.T.priest && !q.T.boss && !q.linkBy && q.st !== 'dead' && q.st !== 'spawn' && q.st !== 'downed' && dist(q, e) < e.T.link.range;
+const linkable = (q, e) => q !== e && !q.T.still && !q.T.priest && !q.T.boss && !q.linkBy && q.st !== 'dead' && q.st !== 'spawn' && q.st !== 'downed' && dist(q, e) < e.T.link.range;
 function priestThink(e, d, a, dt, vis) {
   const T = e.T; if (e.link && (e.link.st === 'dead' || e.link.remove || e.link.linkBy !== e)) unlink(e);
   const anchor = e.link;
   let ally = anchor;   // 사슬을 걸 아군 곁에 머묾 (가장 가까운 아군)
-  if (!ally) { let bd = 1e9; for (const q of G.en) if (q !== e && !q.T.priest && !q.T.boss && q.st !== 'dead' && q.st !== 'spawn') { const dd = dist(q, e); if (dd < bd) { bd = dd; ally = q; } } }
-  if (d < 4) emove(e, a + Math.PI, T.spd, dt);
-  else if (ally && dist(e, ally) > T.link.range - 2) emove(e, angTo(e, ally), T.spd, dt);
-  else if (d > 7.5 || !vis) emove(e, a, T.spd, dt);
-  else emove(e, a + Math.PI / 2 * e.orbit, T.spd * .3, dt);
+  if (!ally) { let bd = 1e9; for (const q of G.en) if (q !== e && !q.T.still && !q.T.priest && !q.T.boss && q.st !== 'dead' && q.st !== 'spawn') { const dd = dist(q, e); if (dd < bd) { bd = dd; ally = q; } } }
+  if (d < 4) emove(e, a + Math.PI, T.spd * (e.spdMul || 1), dt);
+  else if (ally && dist(e, ally) > T.link.range - 2) emove(e, angTo(e, ally), T.spd * (e.spdMul || 1), dt);
+  else if (d > 7.5 || !vis) emove(e, a, T.spd * (e.spdMul || 1), dt);
+  else emove(e, a + Math.PI / 2 * e.orbit, T.spd * (e.spdMul || 1) * .3, dt);
   if (anchor) return;
   if ((e.lcd = (e.lcd ?? .6) - dt) <= 0 && vis && G.en.some(q => linkable(q, e))) { e.lcd = T.link.cd; startWind(e, T.link); return; }
-  if (!G.en.some(q => q !== e && !q.T.priest && q.st !== 'dead') && e.cd <= 0 && !e.tok && G.tokens.r < 1 && vis && d < 9.5) { e.tok = 'r'; G.tokens.r++; startWind(e, T.atk[0]); }
+  if (!G.en.some(q => q !== e && !q.T.still && !q.T.priest && q.st !== 'dead') && e.cd <= 0 && !e.tok && G.tokens.r < 1 && vis && d < 9.5) { e.tok = 'r'; G.tokens.r++; startWind(e, T.atk[0]); }
 }
 function unlink(e, msg) {
   const q = e.link; e.link = null; e.lcd = Math.max(e.lcd || 0, e.T.link.cd);
@@ -1463,7 +1473,7 @@ function separate() {
       const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || .01, m = a.T.r + .35;
       if (d < m) { const k = (m - d) / d; a.x += dx * k * .8; a.y += dy * k * .8; p.x -= dx * k * .2; p.y -= dy * k * .2; }
     }
-    keepIn(a);
+    keepIn(a); if (a.T.still) { a.x = a.hx; a.y = a.hy; }
   }
 }
 
@@ -1473,16 +1483,50 @@ const curWave = () => G.W;
 function startWave(W) {
   const p = G.p;
   G.W = W; G.groups = W.g.map(g => g.slice()); G.pending = G.groups.shift(); G.spawnT = 1.4; G.cleared = false; G.envT = 5; G.reT = 14;
-  G.en = []; G.proj = []; G.zones = []; G.hz = []; G.tokens = { m: 0, r: 0 }; G.endT = 0;
+  G.en = []; G.proj = []; G.zones = []; G.hz = []; G.tokens = { m: 0, r: 0 }; G.endT = 0; G.chiefOn = false; G.altT = 3;
   p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.trap = null; p.pull = null; p.awaken = 0; p.execT = 0; p.cd = [0, 0, 0]; p.rewin = 0; p.dodges = maxDodges(); p.crit = false; p.critN = 0; p.echo = null; p.iframe = 0;
-  if (W.boss) { showBanner(W.title || ETYPES[W.boss].name, W.sub); G.bossDmg0 = G.stats.dmgTaken; } else showBanner(W.elite ? '정예' : '전투', W.sub || encounterSub(W));
+  if (W.boss) { showBanner(W.title || ETYPES[W.boss].name, W.sub); G.bossDmg0 = G.stats.dmgTaken; } else showBanner(W.title || (W.elite ? '정예' : '전투'), W.sub || encounterSub(W), W.title ? 3.2 : 1.8);
+  if (W.obj === 'altar') { const a0 = rand(0, TAU); for (let i = 0; i < 3; i++) spawnEnemy('altar', null, { x: Math.cos(a0 + i * TAU / 3) * 6.5, y: Math.sin(a0 + i * TAU / 3) * 6.5 }); }
+  if (W.form === 'ambush') { G.ring = { i: 0, n: G.pending.length, a: rand(0, TAU) }; G.spawnT = .9; } else G.ring = null;
   if (pk('start')) p.mom = Math.max(p.mom, MOM_BAR);
   sfx('wave');
 }
+// 다음 적 하나. 매복은 플레이어를 둘러싼 자리에 거의 동시에
+function spawnNext() {
+  const t = G.pending.shift(), Q = G.ring;
+  if (Q) { const a = Q.a + Q.i++ / Q.n * TAU, p = G.p; spawnEnemy(t, null, { x: p.x + Math.cos(a) * 4.8, y: p.y + Math.sin(a) * 4.8 }); G.spawnT = .05; if (!G.pending.length) G.ring = null; }
+  else { spawnEnemy(t); G.spawnT = G.W.form === 'flood' ? .12 : .3; }
+}
+// 특수 전투에서 적이 쓰러질 때: 불안정한 불씨 폭발, 제단·대장 처치로 끝내기
+function specialKill(e) {
+  const W = G.W; if (!W) return;
+  if (W.mod === 'volatile') addHazard(e.x, e.y, 1.6, .9, 16 * ACTS[G.act].dmg, 'lava');
+  const left = G.en.filter(o => o.T.still && o.st !== 'dead').length;
+  if (e.T.still) { sfx('break', e, 1.4); shake(6); addText(e.x, e.y, left ? `제단 파괴 · ${left}개 남음` : '마지막 제단 파괴', '#d9a8ff', true); }
+  if ((e.T.still && !left) || e.chief) {
+    for (const o of G.en) if (o !== e && o.st !== 'dead') killEnemy(o, true);
+    G.groups = []; G.pending = []; G.hz = []; G.proj = G.proj.filter(b => b.friendly); G.slowT = .7; shake(8); sfx('exec');
+    if (e.chief) addText(e.x, e.y, '대장 격파', '#ffd23f', true);
+  }
+}
+// 화면 위에 띄우는 남은 목표 (일반 전투는 빈 문자열)
+function waveGoal() {
+  const W = G.W || {}; if (G.cleared) return '';
+  if (W.obj === 'altar') { const n = G.en.filter(e => e.T.still && e.st !== 'dead').length; return n ? `남은 제단 ${n}` : ''; }
+  return W.obj === 'hunt' && G.en.some(e => e.chief && e.st !== 'dead') ? '대장을 쓰러뜨리세요' : '';
+}
 function waveLeft() { return G.en.filter(e => e.st !== 'dead').length + G.pending.length + G.groups.reduce((s, g) => s + g.length, 0); }
 function updateWaves(dt) {
-  if (G.pending.length) { G.spawnT -= dt; if (G.spawnT <= 0) { spawnEnemy(G.pending.shift()); G.spawnT = .3; } return; }
+  if (G.pending.length) { G.spawnT -= dt; if (G.spawnT <= 0) spawnNext(); return; }
   if (G.endT > 0 || G.p.st === 'dead') return;
+  if (G.W.obj === 'altar') {   // 제단이 남아 있으면 계속 적을 불러냄 (한꺼번에 6마리까지)
+    const L = G.en.filter(e => e.T.still && e.st !== 'dead' && e.st !== 'spawn');
+    if (L.length && (G.altT -= dt) <= 0 && G.en.filter(e => !e.T.still && e.st !== 'dead').length < 6) {
+      const A = L[Math.floor(Math.random() * L.length)], P = G.W.pool; G.altT = 2.6 + (3 - L.length) * 1.4;
+      spawnEnemy(P[Math.floor(Math.random() * P.length)], A); addFx({ k: 'ring', x: A.x, y: A.y, r0: .4, r1: 1.8, dur: .4, col: '#be6eff' });
+    }
+    if (L.length) return;
+  }
   const n = G.en.filter(e => e.st !== 'dead').length, boss = G.en.some(e => e.T.boss && e.st !== 'dead');
   if (boss) G.reT -= dt;   // 보스전 증원은 시간 간격으로
   if (G.groups.length && (boss ? G.reT <= 0 && n <= 2 : n <= 2)) { G.reT = 16; G.pending = G.groups.shift(); G.spawnT = .8; addText(G.p.x, G.p.y, '증원', '#ff9a6a'); sfx('reinf'); return; }

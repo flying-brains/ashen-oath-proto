@@ -167,7 +167,7 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
 .dev{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
 .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #ffffff33;background:#2a2030;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
 .chip.boss{border-color:#ff3b4a99}.chip.off{opacity:.35;cursor:default;border-style:dashed}.go:disabled{opacity:.45;cursor:default}.chip.on{background:#ff8a4a;color:#1a0b05;border-color:#ff8a4a}
-.devr{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:8px;font-size:14px}.devr>div{display:flex;gap:4px}.devr .off{opacity:.35;pointer-events:none}
+.devr{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:8px;font-size:14px}.devr>div{display:flex;gap:4px;flex-wrap:wrap}.devr .off{opacity:.35;pointer-events:none}
 .pk{border-color:color-mix(in srgb,var(--tc,#ff6a2b) 55%,transparent)}.pk em{color:var(--tc,#b8a994)}
 .pk.oath{border:2px solid var(--gold);box-shadow:0 0 18px #ffd23f55;background:linear-gradient(#3a2a12,#1a1208)}.pk.oath b{color:var(--gold)}
 .chs{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
@@ -342,6 +342,7 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
     <div class="dev" id="devE"></div>
     <p class="pl">각인 — 누를 때마다 단계 +1 (최대에서 누르면 해제)</p>
     <div class="dev perks" id="devP"></div>
+    <div class="devr"><span>특수 전투</span><div id="devS"></div></div>
     <div class="devr"><span>수</span><div id="devN"></div><span>막</span><div id="devA"></div><label><input type="checkbox" id="devG"> 무적</label></div>
     <button class="go" id="devGo">싸우기</button>
     <button class="go alt sm" id="devX">타이틀로</button>
