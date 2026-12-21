@@ -169,6 +169,8 @@ const ETYPES = {
           { k: 'line', r: 6, wind: .85, dmg: 32, par: 0, cd: 1.8, w: 1.2, rmin: 2.5 },
           { k: 'leap', r: 2.8, wind: 1.05, dmg: 34, par: 0, cd: 2.2, w: 1 },
           { k: 'volley', n: 5, spread: 50, speed: 10, wind: .7, dmg: 18, par: 1, cd: 1.8, w: .8, rmin: 4 },
+          // 맹세의 검: 곁에 띄운 칼을 하나씩 날림. 패링하면 보스에게 되돌아가 back만큼 피해
+          { k: 'blades', n: 2, gap: .45, speed: 15, wind: .95, dmg: 18, back: 70, par: 1, cd: 2, w: 1.1, rest: .8 },
           { k: 'cross', waves: 2, r: 6.2, wind: .85, dmg: 28, par: 0, cd: 2.6, w: .9, rmax: 4 },
           // 밀치기: 충격파로 멀리 밀어낸 뒤 곧바로 내려찍기(빨강) 또는 돌진(노랑)으로 쫓아옴
           { k: 'shove', r: 3.2, wind: .7, dmg: 12, par: 0, push: 30, cd: 2.4, w: 1.1, rmax: 2.8,
@@ -180,6 +182,7 @@ const ETYPES = {
           { k: 'leap', r: 3, wind: .95, dmg: 36, par: 0, cd: 2, w: 1, after: 1 },
           { k: 'ring', n: 16, speed: 7, wind: .9, dmg: 20, par: 1, cd: 2, w: .8 },
           { k: 'volley', n: 6, spread: 66, speed: 11, wind: .65, dmg: 17, par: 1, cd: 1.6, w: .8, rmin: 4 },
+          { k: 'blades', n: 3, gap: .4, speed: 16, wind: .85, dmg: 18, back: 70, par: 1, cd: 1.8, w: 1.2, rest: 1.1 },
           { k: 'cross', waves: 3, r: 7.2, wind: .75, dmg: 30, par: 0, cd: 2.3, w: 1, rmax: 4.5 },
           { k: 'shove', r: 3.6, wind: .6, dmg: 14, par: 0, push: 32, cd: 2.2, w: 1.3, rmax: 3,
             then: [{ k: 'leap', r: 3, wind: .9, dmg: 34, par: 0, cd: 1.8, after: 1 }, { k: 'line', r: 9, wind: .7, dmg: 30, par: 1, cd: 1.8, combo: 2 }] }] } },
@@ -418,7 +421,7 @@ function parryWindow() {
     if (b.friendly || !b.par) continue;
     const dx = p.x - b.x, dy = p.y - b.y, sp = Math.hypot(b.vx, b.vy), along = (dx * b.vx + dy * b.vy) / sp;
     const lat = Math.abs(dx * b.vy - dy * b.vx) / sp;
-    if (along > -.3 && lat < .8 && (along - .5) / sp <= win) return true;
+    if (along > -.3 && lat < .8 && (b.hold || 0) + (along - .5) / sp <= win) return true;
   }
   return false;
 }
@@ -742,7 +745,8 @@ function resolvePlayerHit(src, dmg, par, proj) {
 function parrySuccess(e, proj) {
   const p = G.p;
   if (G.tut) tutEv('parry');
-  if (proj) { proj.vx *= -1.4; proj.vy *= -1.4; proj.friendly = true; proj.life = 1.2; proj.dmg = Math.max(24, proj.dmg * 1.4) * (pk('reflect') ? 2 : 1); if (pk('reflect')) { proj.pierce = true; proj.hit = new Set(); } }
+  if (proj) { proj.vx *= -1.4; proj.vy *= -1.4; proj.friendly = true; proj.life = 1.2; proj.dmg = Math.max(24, proj.dmg * 1.4) * (pk('reflect') ? 2 : 1); if (pk('reflect')) { proj.pierce = true; proj.hit = new Set(); }
+    if (proj.kind === 'blade') { proj.dmg = proj.back * (pk('reflect') ? 2 : 1); proj.brk = 40; proj.home = proj.src; proj.life = 2; const a = angTo(p, proj.src); proj.vx = Math.cos(a) * 22; proj.vy = Math.sin(a) * 22; } }
   else {
     dealDamage(e, 8, 40, { mom: 0, nocrit: 1 });
     // parN: 경직까지 필요한 패링 수 (최종 보스 2). 3초 안에 이어서 패링해야 쌓임
@@ -925,12 +929,13 @@ function startWind(e, A) {
   e.st = 'wind'; e.t = 0; e.atk = A; e.combo = A.combo || 1; e.z = 0; e.rush = 0;
   if (A.k === 'leap') { e.tx = G.p.x; e.ty = G.p.y; }
   if (A.k === 'toll') e.gapA = rand(0, TAU);
+  if (A.k === 'blades') callBlades(e, A);
   sfxTel(e, A);
   if (!onScreen(e.x, e.y, 0)) buzz(12);   // 화면 밖 위협은 짧은 진동으로 알림
 }
 const minions = boss => G.en.filter(o => o !== boss && o.st !== 'dead').length;
 function pickAtk(e, d) {
-  const L = e.atks.filter(A => A.w && (!A.rmin || d >= A.rmin) && (A.k !== 'summon' || ((e.sumCd || 0) <= 0 && minions(e) < A.max)) && (A.k !== 'shell' || !(e.shell > 0)) && (A.k !== 'ward' || !(e.ward > 0)));
+  const L = e.atks.filter(A => A.w && (!A.rmin || d >= A.rmin) && (A.k !== 'summon' || ((e.sumCd || 0) <= 0 && minions(e) < A.max)) && (A.k !== 'shell' || !(e.shell > 0)) && ((A.k !== 'ward' && A.k !== 'blades') || !(e.ward > 0)));
   if (!L.length) return e.atks.find(A => A.w && !A.rmin) || e.atks[0];
   let r = Math.random() * L.reduce((s, A) => s + A.w, 0);
   for (const A of L) { r -= A.w; if (r <= 0) return A; }
@@ -1119,6 +1124,26 @@ function segDist(p, x0, y0, x1, y1) {
 function shoot(e, ang, spd, dmg, par, kind) {
   const c = Math.cos(ang), s = Math.sin(ang);
   G.proj.push({ ox: e.x, oy: e.y, x: e.x + c * .6, y: e.y + s * .6, vx: c * spd, vy: s * spd, life: kind === 'arrow' ? 1.1 : 2.6, dmg, src: e, friendly: false, checked: false, par, kind });
+}
+// 맹세의 검: 보스 곁에 칼을 띄움. hold가 끝나는 칼부터 차례로 날아감
+function callBlades(e, A) {
+  for (let i = 0; i < A.n; i++) {
+    shoot(e, e.face, A.speed, A.dmg * (e.dmgMul || 1), A.par, 'blade');
+    Object.assign(G.proj[G.proj.length - 1], { ox: undefined, oy: undefined, hold: A.wind + i * A.gap, side: i - (A.n - 1) / 2, born: G.t + i * .12, z: 1, spd: A.speed, back: A.back, life: 1.7 });
+  }
+  G.proj.forEach(b => { if (b.hold > 0 && b.src === e) holdBlade(b, 0); });
+}
+// 떠 있는 동안: 보스를 따라다니며 플레이어를 겨눔. 보스가 무너지거나 끊기면 칼도 사라짐
+function holdBlade(b, dt) {
+  const e = b.src, p = G.p, f = angTo(e, p), up = Math.min(1, b.hold / .16);
+  if (e.st === 'dead' || e.st === 'broken' || e.st === 'stagger' || e.st === 'roar') { b.life = 0; burst(b.x, b.y, 10, '#ffb35a', 3, 4); return; }
+  b.x = e.x - Math.cos(f) * .3 - Math.sin(f) * b.side * 1.7; b.y = e.y - Math.sin(f) * .3 + Math.cos(f) * b.side * 1.7; b.z = up * (1 + (Math.abs(b.side) < .1 ? 1.5 : 0));
+  const a = angTo(b, p); b.vx = Math.cos(a) * b.spd; b.vy = Math.sin(a) * b.spd;
+  if ((b.hold -= dt) <= 0) { b.hold = 0; b.z = 0; sfx('eswing', b, 1.5); sfx('arrow', b, 1.2); burst(b.x, b.y, 8, '#ffd23f', 4, 3); addLightFx(b.x, b.y, 2.4, '255,200,100', .9, .2); }
+}
+// 날아가는 칼의 방향을 목표 쪽으로 rate(rad/s)까지 돌림
+function steer(b, t, rate, dt) {
+  const a = Math.atan2(b.vy, b.vx), n = a + clamp(angDiff(a, angTo(b, t)), -rate * dt, rate * dt), v = Math.hypot(b.vx, b.vy); b.vx = Math.cos(n) * v; b.vy = Math.sin(n) * v;
 }
 function fireRing(e, n, spd, dmg, par) { const o = rand(0, TAU); for (let i = 0; i < n; i++) shoot(e, o + i / n * TAU, spd, dmg, par, 'fire'); sfx('fire', e); }
 function strike(e, A) {
@@ -1319,13 +1344,19 @@ function strike(e, A) {
 function updateProj(dt) {
   const p = G.p;
   for (const b of G.proj) {
+    if (b.hold > 0) { holdBlade(b, dt); continue; }
+    if (b.kind === 'blade') {
+      if (b.home) { if (b.home.st === 'dead') b.home = null; else steer(b, b.home, 40, dt); }   // 되받아친 칼은 보스를 끝까지 쫓아감
+      else if (!b.friendly && !b.checked && (p.x - b.x) * b.vx + (p.y - b.y) * b.vy > 0) steer(b, p, 1, dt);
+    }
     const ox = b.ox ?? b.x, oy = b.oy ?? b.y; b.ox = b.oy = undefined;   // 이번 프레임 출발점 (갓 쏜 탄은 쏜 적의 몸 중심)
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (Math.abs(b.x) > ARENA + 2 || Math.abs(b.y) > ARENA + 2) b.life = 0;
     if (b.friendly) {
       for (const e of G.en) {
         if (e.st === 'dead' || e.st === 'spawn' || untouch(e) || (b.hit && b.hit.has(e)) || dist(b, e) >= .5 + e.T.r) continue;
-        dealDamage(e, b.dmg, b.brk ?? 20, { kb: b.pierce ? 1.5 : 3, mom: 0, nocrit: 1 });
+        dealDamage(e, b.dmg, b.brk ?? 20, { kb: b.pierce ? 1.5 : 3, mom: 0, nocrit: 1, heavy: b.kind === 'blade' });
+        if (b.kind === 'blade') { b.home = null; shake(4); addFx({ k: 'ring', x: e.x, y: e.y, r0: .3, r1: 1.8, dur: .25, col: '#ffd23f' }); burst(e.x, e.y, 18, '#ffd23f', 5, 5); }
         if (b.pierce) b.hit.add(e); else { b.life = 0; break; }
       }
     } else if (!b.checked && !(b.grp && b.grp.hit) && segDist(p, ox, oy, b.x, b.y) < (b.kind === 'fire' ? .6 : b.kind === 'net' ? .75 : .55)) {   // 지나온 선분으로 판정: 빠른 탄이 한 프레임에 몸을 건너뛰지 않게

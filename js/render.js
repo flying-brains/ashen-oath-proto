@@ -163,13 +163,19 @@ function drawGround() {
     }
   }
   if (G.p.st !== 'dead') shadow(G.p.x, G.p.y, .45);
-  for (const b of G.proj) shadow(b.x, b.y, .12);
+  for (const b of G.proj) {
+    shadow(b.x, b.y, b.kind === 'blade' ? .22 : .12);
+    if (!(b.hold > 0) || b.hold > .55) continue;   // 맹세의 검: 다음에 날아올 칼의 길을 노란 띠로 미리 보여 줌
+    const f = 1 - b.hold / .55, L = Math.min(9, Math.hypot(G.p.x - b.x, G.p.y - b.y) + 1.5);
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx)); ctx.fillStyle = `rgba(255,210,63,${.08 + f * .14})`; ctx.fillRect(.5, -.22, L, .44);
+    ctx.fillStyle = `rgba(255,210,63,${.2 + f * .3})`; ctx.fillRect(.5, -.22, L * f, .44); ctx.restore();
+  }
 
   // 적 공격 텔레그래프: 바깥 윤곽 → 안쪽이 채워지면 발동. 노랑=패링 가능, 빨강(점선)=패링 불가, 보라=주문 시전
   for (const e of G.en) {
     if (e.st !== 'wind') continue;
     const A = e.atk, f = clamp(e.t / A.wind, 0, 1), col = A.par ? '255,210,63' : '255,59,74';
-    if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward' || A.k === 'hop') continue;   // 파고들기·껍질·무적: 바닥 표시 없음 (몸짓으로 보여 줌)
+    if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward' || A.k === 'hop' || A.k === 'blades') continue;   // 파고들기·껍질·무적: 바닥 표시 없음 (몸짓으로 보여 줌)
     if (A.k === 'mark' || A.k === 'blink' || A.k === 'summon' || A.k === 'cage' || A.k === 'rain' || A.k === 'link' || BOMB_K[A.k]) {
       ctx.strokeStyle = `rgba(190,110,255,${.4 + f * .5})`; ctx.lineWidth = .08; ctx.setLineDash([.25, .15]);
       ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(G.t * 3); ctx.beginPath(); ctx.arc(0, 0, .7 + f * .6, 0, TAU); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
@@ -934,6 +940,20 @@ function drawBombs(k) {
     ctx.restore();
   }
 }
+// 맹세의 검: 검은 날에 금빛 심. 떠 있을 땐 흔들리며 겨누고, 날아가면 꼬리빛. 되받아치면 하얗게 빛남
+function drawBlade(b, sx, sy, a, k) {
+  const held = b.hold > 0, on = clamp((G.t - b.born) / .25, 0, 1); if (on <= 0) return;
+  const hot = held && b.hold < .3 ? 1 - b.hold / .3 : 0, glow = b.friendly ? '#fff3b0' : '#ffd23f';
+  ctx.save(); ctx.translate(sx, sy - (20 + b.z * 42 + (held ? Math.sin(G.t * 5 + b.side * 2) * 2 : 0)) * k); ctx.rotate(a); ctx.scale(k * (.9 + on * .6), k * (.9 + on * .6)); ctx.globalAlpha = on;
+  if (held) ctx.translate(-hot * 7, 0);   // 날아가기 직전 뒤로 당김
+  else { ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(-70, 0, 0, 0); g.addColorStop(0, 'rgba(255,180,60,0)'); g.addColorStop(1, b.friendly ? 'rgba(255,240,170,.75)' : 'rgba(255,190,70,.6)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-70, 0); ctx.lineTo(0, -5); ctx.lineTo(0, 5); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.shadowColor = glow; ctx.shadowBlur = 8 + hot * 14;
+  poly([-13, -4, 20, -3.2, 29, 0, 20, 3.2, -13, 4], b.friendly ? '#ffd23f' : '#3a3236'); ctx.shadowBlur = 0;
+  ctx.strokeStyle = glow; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = b.friendly ? '#fff' : hot > .3 ? '#fff3b0' : '#ffb35a'; ctx.fillRect(-11, -.8, 32, 1.6);
+  ctx.fillStyle = '#b08a4a'; ctx.fillRect(-16, -8, 3.5, 16); ctx.fillStyle = '#2a1a12'; ctx.fillRect(-26, -1.8, 10, 3.6); circ(-27, 0, 2.6, '#b08a4a');
+  ctx.restore();
+}
 function drawProjectiles() {
   const k = view.S / 48;
   drawBombs(k);
@@ -951,6 +971,7 @@ function drawProjectiles() {
       ctx.globalAlpha = 1; circ(0, 0, 4.5 * k, col[0]); circ(0, 0, 2.3 * k, col[1]);
       ctx.restore(); continue;
     }
+    if (b.kind === 'blade') { drawBlade(b, sx, sy, a, k); continue; }
     if (b.kind === 'net') {   // 그물: 돌며 날아오는 붉은 그물
       ctx.save(); ctx.translate(sx, sy - 16 * k); ctx.rotate(G.t * 7); ctx.strokeStyle = b.friendly ? '#ffd23f' : '#ff5a4a'; ctx.lineWidth = 1.6 * k;
       ctx.beginPath(); for (let j = 0; j < 6; j++) { const q = j / 6 * TAU; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(q) * 11 * k, Math.sin(q) * 7 * k); } ctx.stroke();
@@ -1155,7 +1176,7 @@ function collectLights() {
       const col = A.par ? '255,210,63' : '255,59,74';
       if (A.k === 'leap') { addLight(e.tx, e.ty, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'toll') { addLight(e.x, e.y, 4.5, '255,200,120', .3 + .5 * f, .1 * f, 0); continue; }
-      if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward' || A.k === 'hop') continue;
+      if (A.k === 'burrow' || A.k === 'shell' || A.k === 'ward' || A.k === 'hop' || A.k === 'blades') continue;
       if (A.k === 'chain' || A.k === 'assist') { const L = A.k === 'chain' ? A.r : assistLen(e); addLight(e.x + Math.cos(e.face) * L * .5, e.y + Math.sin(e.face) * L * .5, L * .6 + 1.2, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'tail') { addLight(e.x - Math.cos(e.face) * A.r * .45, e.y - Math.sin(e.face) * A.r * .45, A.r + 1.4, col, .3 + .5 * f, .08 * f, 0); continue; }
       if (A.k === 'breath') { addLight(e.x + Math.cos(e.face) * .8, e.y + Math.sin(e.face) * .8, 2 + f * 1.5, '255,140,50', .4 + .6 * f, .2 * f, .5); }

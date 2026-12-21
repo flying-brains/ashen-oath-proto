@@ -62,7 +62,7 @@ window.BOT = function (W, opt = {}) {
         const rx = p.x - b.x, ry = p.y - b.y, sp = Math.hypot(b.vx, b.vy), along = (rx * b.vx + ry * b.vy) / sp;
         if (along < 0) continue;
         const side = Math.abs(rx * b.vy - ry * b.vx) / sp; if (side > .75) continue;
-        const tt = along / sp; if (b._bw === undefined) b._bw = .1 + R() * .07;
+        const tt = (b.hold || 0) + along / sp; if (b._bw === undefined) b._bw = .1 + R() * .07;
         if (tt > b._bw + .02 || tt > b.life) continue;
         b._bb = 1;
         if (b.par && Math.random() < .55 + skill * .4) { stop(); if (parryWindow()) { pressDodge(); log.parries++; busy = true; break; } }
