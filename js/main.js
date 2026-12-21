@@ -364,7 +364,7 @@ function openChoice(title, text, opts, leave) {
     const can = (!o.cost || G.run.ash >= o.cost) && (!o.ok || o.ok()) && !o.sold;
     const b = el('button', 'pk ch' + (o.sold ? ' sold' : '')); b.disabled = !can;
     if (o.tag) b.style.setProperty('--tc', TAGS[o.tag].col);
-    b.append(el('b', null, o.n), el('span', null, o.d)); if (o.cost) b.append(el('em', 'cost', o.sold ? '구매함' : `재 ${o.cost}`));
+    b.append(el('b', null, o.n), el('span', null, o.d)); if (o.cost) b.append(el('em', 'cost', o.sold ? '구매함' : o.note || `재 ${o.cost}`));
     b.addEventListener('click', () => {
       sfx('ui'); if (o.cost) G.run.ash -= o.cost;
       const r = o.fn(() => nodeDone());
@@ -389,15 +389,19 @@ function openRest() {
   ]);
 }
 function openShop() {
-  const stock = () => rollPerks(3).filter(P => !P.oath).map(P => ({ P, sold: false }));
-  let offers = stock(), healed = false, bought = 0;
-  const price = shopPrice(), LIMIT = 2;   // 각인은 상점마다 2개까지, 막이 지날수록 비쌈
-  openChoice('상점', '재를 받고 물건을 파는 떠돌이 상인. "각인은 한 사람에게 두 개까지만 내주지."', () => [
-    ...offers.map(o => ({ n: o.P.name, d: o.P.desc, tag: o.P.tag, cost: price, sold: o.sold, ok: () => bought < LIMIT && pk(o.P.id) < o.P.max,
-      fn: () => { applyPerk(o.P.id); o.sold = true; bought++; sfx('perk'); return 'stay'; } })),
+  // 진열은 언제나 계열 각인 2개 + 일반 각인 1개. 상점마다 계열 1개, 일반 1개까지만 살 수 있음. 막이 지날수록 비쌈
+  const kind = P => P.tag ? 'tag' : 'gen', KN = { tag: '계열', gen: '일반' }, got = { tag: 0, gen: 0 }, price = shopPrice();
+  const stock = (nT, nG, keep = []) => {
+    const L = rollPerks(99, keep.map(o => o.P.id)).filter(P => !P.oath), T = L.filter(P => P.tag).slice(0, nT), N = L.filter(P => !P.tag).slice(0, nG);
+    return T.concat(N).map(P => ({ P, sold: false }));
+  };
+  let offers = stock(2, 1), healed = false;
+  openChoice('상점', '재를 받고 물건을 파는 떠돌이 상인. "계열 각인 하나, 일반 각인 하나. 그 이상은 안 내주지."', () => [
+    ...offers.map(o => { const k = kind(o.P); return { n: o.P.name, d: o.P.desc, tag: o.P.tag, cost: price, sold: o.sold, note: got[k] ? `${KN[k]} 각인은 1개까지` : `재 ${price} · ${o.P.tag ? TAGS[o.P.tag].n + ' 계열' : '일반'}`,
+      ok: () => !got[k] && pk(o.P.id) < o.P.max, fn: () => { applyPerk(o.P.id); o.sold = true; got[k]++; sfx('perk'); return 'stay'; } }; }),
     { n: '포션', d: `포션 +1 (지금 ${G.p.potions}개, 최대 6)`, cost: 30, ok: () => G.p.potions < 6, fn: () => { G.p.potions++; return 'stay'; } },
     { n: '치료', d: '체력 35% 회복 (한 번)', cost: 40, sold: healed, ok: () => G.p.hp < G.p.maxHp, fn: () => { G.p.hp = Math.min(G.p.maxHp, G.p.hp + G.p.maxHp * .35); healed = true; return 'stay'; } },
-    { n: '다시 진열', d: '팔지 않은 각인을 새로 바꿈', cost: 15, fn: () => { const keep = offers.filter(o => o.sold); offers = keep.concat(stock().filter(o => !keep.some(k => k.P.id === o.P.id)).slice(0, 3 - keep.length)); return 'stay'; } },
+    { n: '다시 진열', d: '팔지 않은 각인을 새로 바꿈', cost: 15, ok: () => !(got.tag && got.gen), fn: () => { const keep = offers.filter(o => o.sold); offers = keep.concat(stock(got.tag ? 0 : 2, got.gen ? 0 : 1, keep)); return 'stay'; } },
   ], '떠나기');
 }
 function openEvent(o) {
