@@ -914,7 +914,8 @@ function spawnEnemy(type, near, at) {
   if (T.still) { e.hx = x; e.hy = y; }
   if (W.mod === 'frenzy') { e.hp = e.maxHp = Math.round(e.hp * .6); e.spdMul = 1.2; e.cdMul *= .85; }
   if (W.mod === 'blood') e.dmgMul *= 1.3;
-  if (W.chief === type && !G.chiefOn) { G.chiefOn = true; e.chief = 1; e.hp = e.maxHp = Math.round(e.hp * 1.2); addText(x, y, '대장', '#ff9a6a', true); }
+  if (W.form === 'duo') e.hp = e.maxHp = Math.round(e.hp * 1.5);
+  if (W.chief === type && !G.chiefOn) { G.chiefOn = true; e.chief = 1; e.hp = e.maxHp = Math.round(e.hp * 1.5); addText(x, y, '대장', '#ff9a6a', true); }
   burst(x, y, 16, '#ff7a3a', 2, 5); if (!T.boss) sfx('spawn', { x, y });
   if (T.boss) { G.en[G.en.length - 1].cd = 1.6; addLightFx(x, y, 6, '255,120,60', 1, 1); shake(5); }
 }
@@ -1483,7 +1484,7 @@ const curWave = () => G.W;
 function startWave(W) {
   const p = G.p;
   G.W = W; G.groups = W.g.map(g => g.slice()); G.pending = G.groups.shift(); G.spawnT = 1.4; G.cleared = false; G.envT = 5; G.reT = 14;
-  G.en = []; G.proj = []; G.zones = []; G.hz = []; G.tokens = { m: 0, r: 0 }; G.endT = 0; G.chiefOn = false; G.altT = 3;
+  G.en = []; G.proj = []; G.zones = []; G.hz = []; G.tokens = { m: 0, r: 0 }; G.endT = 0; G.chiefOn = false; G.altT = 3; G.guardT = 0;
   p.x = p.y = 0; p.kx = p.ky = 0; p.st = 'idle'; p.trap = null; p.pull = null; p.awaken = 0; p.execT = 0; p.cd = [0, 0, 0]; p.rewin = 0; p.dodges = maxDodges(); p.crit = false; p.critN = 0; p.echo = null; p.iframe = 0;
   if (W.boss) { showBanner(W.title || ETYPES[W.boss].name, W.sub); G.bossDmg0 = G.stats.dmgTaken; } else showBanner(W.title || (W.elite ? '정예' : '전투'), W.sub || encounterSub(W), W.title ? 3.2 : 1.8);
   if (W.obj === 'altar') { const a0 = rand(0, TAU); for (let i = 0; i < 3; i++) spawnEnemy('altar', null, { x: Math.cos(a0 + i * TAU / 3) * 6.5, y: Math.sin(a0 + i * TAU / 3) * 6.5 }); }
@@ -1503,6 +1504,7 @@ function specialKill(e) {
   if (W.mod === 'volatile') addHazard(e.x, e.y, 1.6, .9, 16 * ACTS[G.act].dmg, 'lava');
   const left = G.en.filter(o => o.T.still && o.st !== 'dead').length;
   if (e.T.still) { sfx('break', e, 1.4); shake(6); addText(e.x, e.y, left ? `제단 파괴 · ${left}개 남음` : '마지막 제단 파괴', '#d9a8ff', true); }
+  if (e.T.still && left === 1) G.guardT = .7;   // 제단이 하나 남으면 그 옆에 수호자(중형 적)
   if ((e.T.still && !left) || e.chief) {
     for (const o of G.en) if (o !== e && o.st !== 'dead') killEnemy(o, true);
     G.groups = []; G.pending = []; G.hz = []; G.proj = G.proj.filter(b => b.friendly); G.slowT = .7; shake(8); sfx('exec');
@@ -1521,6 +1523,10 @@ function updateWaves(dt) {
   if (G.endT > 0 || G.p.st === 'dead') return;
   if (G.W.obj === 'altar') {   // 제단이 남아 있으면 계속 적을 불러냄 (한꺼번에 6마리까지)
     const L = G.en.filter(e => e.T.still && e.st !== 'dead' && e.st !== 'spawn');
+    if (L.length && G.guardT > 0 && (G.guardT -= dt) <= 0) {
+      const A = L[0], d = Math.hypot(A.x, A.y) || 1, x = A.x - A.x / d * 1.8, y = A.y - A.y / d * 1.8;   // 제단 앞(경기장 안쪽)
+      spawnEnemy(G.act >= 2 ? 'knight' : 'brute', null, { x, y }); addText(x, y, '제단 수호자', '#d9a8ff', true); addFx({ k: 'ring', x, y, r0: .5, r1: 2.4, dur: .5, col: '#be6eff' }); shake(5);
+    }
     if (L.length && (G.altT -= dt) <= 0 && G.en.filter(e => !e.T.still && e.st !== 'dead').length < 6) {
       const A = L[Math.floor(Math.random() * L.length)], P = G.W.pool; G.altT = 2.6 + (3 - L.length) * 1.4;
       spawnEnemy(P[Math.floor(Math.random() * P.length)], A); addFx({ k: 'ring', x: A.x, y: A.y, r0: .4, r1: 1.8, dur: .4, col: '#be6eff' });
