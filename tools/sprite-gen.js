@@ -78,6 +78,8 @@ function buildKnight() {
   mesh(box(.04, .26, .045), GOLD, sw, .12, 0, 0);
   mesh(box(.86, .12, .025), BLADE, sw, .57, 0, 0);
   K.sBase = grp(sw, .16, 0, 0); K.sTip = grp(sw, 1.0, 0, 0);
+  // 쌍검의 왼손 칼 (다른 무기에서는 비어 있음)
+  const sl = K.swordL = grp(K.handL); K.sBaseL = grp(sl, .12, 0, 0); K.sTipL = grp(sl, .64, 0, 0);
   for (const [s, n] of [[1, 'R'], [-1, 'L']]) {                                   // 다리: 엉덩이 → 허벅지 → 무릎 → 정강이 → 발목
     const hp = K['hip' + n] = grp(pel, 0, -.035, .075 * s);
     const th = K['th' + n] = grp(hp);
@@ -96,6 +98,18 @@ function buildKnight() {
   return K;
 }
 const K = buildKnight();
+// ---------- 무기 세트: great 대검 · hammer 해머 · twin 쌍검 ----------
+// 로컬 +X가 무기 끝, ±Y가 때리는 쪽(칼날·망치 면). 모양은 자세 확인용이고 실제 그림은 Blender 모델
+const WMESH = { great: K.sword.children.filter(o => o.isMesh), hammer: [], twin: [] };
+{ const h = (g, m, x, y, z) => WMESH.hammer.push(mesh(g, m, K.sword, x, y, z)), t = (g, m, p, x) => WMESH.twin.push(mesh(g, m, p, x, 0, 0));
+  h(box(.94, .04, .04), GRIP, .28, 0, 0); h(box(.19, .4, .19), STEEL, .75, 0, 0);
+  for (const p of [K.sword, K.swordL]) { t(box(.14, .035, .035), GRIP, p, 0); t(box(.03, .14, .04), GOLD, p, .085); t(box(.54, .085, .02), BLADE, p, .37); } }
+let WSET = 'great';
+function useSet(w) {
+  WSET = w; for (const k in WMESH) for (const o of WMESH[k]) o.visible = k === w;
+  K.sBase.position.x = { great: .16, hammer: .54, twin: .12 }[w]; K.sTip.position.x = { great: 1, hammer: .86, twin: .64 }[w];
+}
+useSet('great');
 
 // ---------- 자세 풀이 (손발 목표 → 관절, 두 마디 IK) ----------
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), DOWN = new V(0, -1, 0);
@@ -151,9 +165,9 @@ function applyPose(P0) {
   ik(K.shR, K.uaR, K.elR, K.faR, HR, .14, .14, new V(-.4, -1, .9));
   orient(K.handR, D, vec(P.sU));
   // 왼팔: 두 손 잡기면 칼자루 아래쪽
-  const HL = P.hL === 'grip' ? wpos(K.handR).addScaledVector(D, -.09) : vec(P.hL).add(off);
+  const HL = P.hL === 'grip' ? wpos(K.handR).addScaledVector(D, WSET === 'hammer' ? -.13 : -.09) : vec(P.hL).add(off);
   ik(K.shL, K.uaL, K.elL, K.faL, HL, .14, .14, new V(-.4, -1, -.9));
-  orient(K.handL, D, new V(0, 1, 0));
+  if (P.sDL) orient(K.handL, vec(P.sDL), vec(P.sUL || [1, 0, 0])); else orient(K.handL, D, new V(0, 1, 0));
   // 구르기·쓰러짐: 몸을 축 둘레로 돌림
   if (P.roll) { K.roll.position.set(P.rx, P.rollY, 0); K.body.position.y += -P.rollY; K.roll.rotation.z = P.roll; }
   K.root.updateMatrixWorld(true);
@@ -233,6 +247,60 @@ const ANIMS = {
     { dy: -.03, lean: .02, twist: 0, hd: [.9, 0], hR: [.05, .78, .38], sD: [.15, .3, 1], sU: [0, 1, 0], hL: [.0, .8, -.36], fR: [-.02, .06, .12], fL: [.03, .07, -.14], cape: .02, roll: -1.5, rollY: .13, rx: -.25 },
   ] },
 };
+// ---------- 해머: 두 손으로 크게 휘두르고 내려찍음 ----------
+const grip2 = (az, o = {}, e = {}) => slash(az, { ...o, hL: 'grip', extra: { dy: -.13, lean: .22, fR: [-.22, .06, .19], fL: [.24, .06, -.17], cape: -.4, ...e } });
+const HCARRY = { hR: [.25, .84, .26], sD: [-.8, .56, .2], sU: [1, .3, 0] };
+const HIDLE = u => ({ ...IDLE(u), ...HCARRY, hR: [.25, .84 + Math.sin(u * TAU) * .012, .26], fR: [-.07, .06, .19], fL: [.12, .06, -.19] });
+const slam = (dy, th, e = {}) => ({ ...chop(th, { dy, lean: .5, r: .44, cape: -.4 }), fR: [-.3, .06, .17], fL: [.3, .06, -.16], ...e });
+const HAMMER = {
+  idle: { n: 4, loop: 1, f: HIDLE },
+  run: { n: 6, loop: 1, f: u => ({ ...ANIMS.run.f(u), ...HCARRY, hR: [.26, .84 + .02 * Math.abs(Math.cos(u * TAU)), .25], lean: .3 }) },
+  slashA: { n: 6, keys: [grip2(140, { r: .32, hy: .08, sy: .2 }, { twist: -.75 }), grip2(105, { r: .36, hy: .02 }, { twist: -.5 }), grip2(45, { r: .42, hy: -.06 }, { twist: -.1 }), grip2(-20, { r: .42, hy: -.1 }, { twist: .3 }), grip2(-75, { r: .36, hy: -.08 }, { twist: .6 }), grip2(-100, { r: .32, hy: -.02, sy: .05 }, { twist: .75 })] },
+  slashB: { n: 6, keys: [grip2(-120, { r: .28, hy: .06, sy: .15, dir: 1 }, { twist: .85 }), grip2(-90, { r: .32, hy: .02, dir: 1 }, { twist: .65 }), grip2(-28, { r: .4, hy: -.06, dir: 1 }, { twist: .25 }), grip2(35, { r: .42, hy: -.08, dir: 1 }, { twist: -.15 }), grip2(90, { r: .36, hy: -.04, dir: 1 }, { twist: -.5 }), grip2(115, { r: .32, hy: .02, sy: .1, dir: 1 }, { twist: -.65 })] },
+  // 3타: 머리 위로 들어 땅을 내려침
+  smash: { n: 5, keys: [chop(128, { r: .36, lean: -.12, dy: -.03 }), chop(98, { lean: .02, dy: -.03 }), chop(38, { lean: .3, dy: -.12 }), slam(-.24, -30), slam(-.22, -26, { cape: -.2 })] },
+  // 돌격: 망치를 가로로 들고 어깨로 밀고 나감
+  thrust: { n: 5, keys: [0, .5, 1, .9, .3].map(k => ({ dy: -.08 - .08 * k, lean: .15 + .42 * k, twist: .35 * k, bx: .08 * k, hR: [.3 + .06 * k, .84, .24], sD: [.25, .42, -1], sU: [1, .2, 0], hL: [.3 + .1 * k, .92, -.2], fR: [-.14 - .16 * k, .06, .16], fL: [.18 + .16 * k, .06, -.14], cape: -.25 - .4 * k })) },
+  spin: { n: 3, keys: [grip2(140, { r: .32, hy: .08, sy: .2 }, { twist: -.75 }), grip2(20, { r: .44, hy: -.06 }, { dy: -.18, lean: .1, twist: -.1, cape: -.8 }), grip2(-70, { r: .38, hy: -.08 }, { twist: .5 })] },
+  // 차지: 망치를 뒤로 끌며 몸을 낮춤 (뛰어오르기 직전)
+  heavy: { n: 1, keys: [grip2(158, { r: .3, hy: -.12, sy: -.12 }, { dy: -.24, lean: .32, twist: -.85, fR: [-.26, .06, .2], fL: [.24, .06, -.17], cape: -.1 })] },
+  // 도약 내려찍기: 0 솟구침 · 1 꼭대기 · 2 내려오는 중 · 3 땅을 침 · 4 버팀
+  leap: { n: 5, keys: [
+    { ...chop(118, { r: .4, lean: -.05, dy: 0 }), fR: [-.2, .12, .14], fL: [.16, .24, -.13], cape: .2 },
+    { ...chop(132, { r: .38, lean: -.28, dy: .02 }), fR: [-.16, .24, .14], fL: [.2, .32, -.13], cape: -.3 },
+    { ...chop(70, { r: .44, lean: .25, dy: -.02 }), fR: [-.26, .22, .14], fL: [.18, .26, -.13], cape: -.9 },
+    slam(-.3, -30, { cape: -.7 }), slam(-.28, -27, { cape: -.2 })] },
+  guard: { n: 1, keys: [{ dy: -.12, lean: .06, twist: -.05, hR: [.36, .8, .1], sD: [.22, 1, -.2], sU: [1, -.2, 0], hL: 'grip', fR: [-.14, .06, .2], fL: [.16, .06, -.18], cape: -.12 }] },
+  plunge: { n: 5, keys: [chop(110, { r: .4, lean: -.1, dy: -.02 }), { ...chop(125, { r: .38, lean: -.24, dy: .02 }), by: .12, fR: [-.05, .16, .12], fL: [.12, .2, -.12], cape: -.5 }, chop(30, { lean: .35, dy: -.14, cape: -.7 }), slam(-.3, -30), slam(-.3, -29, { cape: -.15 })] },
+};
+// ---------- 쌍검: 두 손에 짧은 양날 칼. 왼손 칼은 sDL(칼끝)·sUL(칼날 너비) ----------
+const TREADY = { hR: [.25, .7, .3], sD: [.5, .82, .12], sU: [.9, -.5, 0], hL: [.3, .66, -.27], sDL: [.62, .74, -.1], sUL: [.8, -.6, 0] };
+// 한 손 베기: 오른손은 az 그대로, 왼손은 좌우를 뒤집음. 쉬는 손은 뒤로 뺌
+function cut(hand, az, o = {}, e = {}) {
+  const A = slash(az, { r: .4, ...o }), low = { h: [-.04, .66, .32], d: [-.55, -.2, .75], u: [.6, .5, .5] }, fz = v => [v[0], v[1], -v[2]];
+  if (hand === 'R') return { ...A, hL: fz(low.h), sDL: fz(low.d), sUL: fz(low.u), lean: .3, dy: -.14, fR: [-.16, .06, .18], fL: [.26, .06, -.15], ...e };
+  return { ...A, twist: -A.twist, hL: fz(A.hR), sDL: fz(A.sD), sUL: fz(A.sU), hR: low.h, sD: low.d, sU: low.u, lean: .3, dy: -.14, fR: [.26, .06, .15], fL: [-.16, .06, -.18], ...e };
+}
+const both = (az, o = {}, e = {}) => { const R = slash(az, { r: .4, ...o }), f = v => [v[0], v[1], -v[2]]; return { ...R, twist: 0, hL: f(R.hR), sDL: f(R.sD), sUL: f(R.sU), dy: -.14, lean: .3, ...e }; };
+const stab = (x, k) => ({ dy: -.08 - .06 * k, lean: .1 + .28 * k, twist: 0, bx: .1 * k, hR: [x, .84, .14], sD: [1, .02, -.1], sU: [0, 1, 0], hL: [x - .03, .8, -.14], sDL: [1, .04, .1], sUL: [0, 1, 0], fR: [-.12 - .16 * k, .06, .15], fL: [.2 + .15 * k, .06, -.13], cape: -.2 - .3 * k });
+const TWIN = {
+  idle: { n: 4, loop: 1, f: u => { const b = Math.sin(u * TAU) * .012; return { ...IDLE(u), ...TREADY, dy: -.1 + b, lean: .16, twist: 0, hR: [.25, .7 + b, .3], hL: [.3, .66 - b, -.27], fR: [-.1, .06, .17], fL: [.14, .06, -.16] }; } },
+  run: { n: 6, loop: 1, f: u => { const s = Math.sin(u * TAU); return { ...ANIMS.run.f(u), ...TREADY, lean: .4, hR: [.22 - .12 * s, .7, .3], hL: [.24 + .12 * s, .68, -.28] }; } },
+  slashA: { n: 6, keys: [[125, .1, .2], [95, .05, 0], [35, 0, 0], [-25, -.04, 0], [-70, -.08, -.1], [-90, -.1, -.2]].map(([a, hy, sy]) => cut('R', a, { hy, sy })) },
+  slashB: { n: 6, keys: [[125, .1, .2], [95, .05, 0], [35, 0, 0], [-25, -.04, 0], [-70, -.08, -.1], [-90, -.1, -.2]].map(([a, hy, sy]) => cut('L', a, { hy, sy })) },
+  thrust: { n: 5, keys: [stab(-.02, 0), stab(.36, .7), stab(.46, 1), stab(.44, .9), stab(.3, .3)] },
+  spin: { n: 3, keys: [both(125, { hy: .06, sy: .1 }), both(88, { hy: 0, r: .42 }, { dy: -.16, lean: .12, cape: -.8 }), both(60, { hy: -.04 })] },
+  // 차지: 두 칼을 뒤로 뺀 낮은 출발 자세
+  heavy: { n: 1, keys: [both(150, { r: .32, hy: -.1, sy: -.1 }, { dy: -.26, lean: .62, fR: [-.34, .06, .16], fL: [.24, .06, -.14], cape: -.15 })] },
+  // 관통 돌진: 0 튀어나감(칼을 앞에서 엇갈림) · 1 날개처럼 벌려 벰 · 2 멈추며 미끄러짐
+  pierce: { n: 3, keys: [both(-20, { r: .4 }, { dy: -.18, lean: .6, fR: [-.42, .12, .14], fL: [.3, .08, -.12], cape: -.9 }), both(80, { r: .44, hy: -.04 }, { dy: -.22, lean: .62, bx: .08, fR: [-.46, .12, .13], fL: [.36, .06, -.12], cape: -1.1 }), both(120, { r: .4, hy: -.12, sy: -.15 }, { dy: -.26, lean: .4, fR: [-.32, .06, .18], fL: [.34, .06, -.16], cape: -.3 })] },
+  guard: { n: 1, keys: [{ dy: -.14, lean: .08, twist: 0, hR: [.34, .78, .13], sD: [.25, .8, -.62], sU: [1, -.1, .2], hL: [.38, .76, -.13], sDL: [.25, .8, .62], sUL: [1, -.1, -.2], fR: [-.14, .06, .2], fL: [.16, .06, -.18], cape: -.12 }] },
+  parry: { n: 1, keys: [{ dy: -.08, lean: -.04, twist: .2, hR: [.34, .94, .18], sD: [.4, .75, -.5], sU: [.9, -.2, .3], hL: [.3, .74, -.22], sDL: [.6, .5, .5], sUL: [.6, -.7, 0], fR: [-.18, .06, .14], fL: [.14, .06, -.13], cape: -.2 }] },
+  plunge: { n: 5, keys: ANIMS.plunge.keys.map((P, i) => ({ ...P, hR: [P.hR[0], P.hR[1] - (i < 2 ? .06 : .1), .16], hL: [P.hR[0], P.hR[1] - (i < 2 ? .06 : .1), -.16], sDL: [P.sD[0], P.sD[1], .05], sUL: P.sU })) },
+};
+for (const n of ['hurt', 'roll', 'dead']) { const A = ANIMS[n]; TWIN[n] = { n: A.n, f: u => { const P = poseAt(A, Math.round(u * Math.max(1, A.n - 1))); return { ...P, sDL: [P.sD[0], P.sD[1], -P.sD[2]], sUL: P.sU }; } }; }
+const SETS = { great: ANIMS, hammer: { ...ANIMS, ...HAMMER }, twin: { ...ANIMS, ...TWIN } };
+const orderOf = w => ORDER.concat(Object.keys(SETS[w]).filter(n => !ORDER.includes(n)));
 const ORDER = ['idle', 'run', 'slashA', 'slashB', 'thrust', 'spin', 'heavy', 'guard', 'parry', 'hurt', 'plunge', 'roll', 'dead'];
 const poseAt = (A, i) => A.f ? A.f(A.loop ? i / A.n : i / Math.max(1, A.n - 1)) : A.keys[i];
 
@@ -278,8 +346,8 @@ const selA = document.getElementById('anim'), selD = document.getElementById('di
 for (const n of ORDER) selA.add(new Option(`${n} (${ANIMS[n].n})`, n)); selA.add(new Option('전체 (한 방향)', '*'));
 for (let i = 0; i < DIRS; i++) selD.add(new Option(`방향 ${i} (${i * 45}°)`, i));
 selD.value = '1';
-function preview(name = selA.value, dir = +selD.value) {
-  const list = name === '*' ? ORDER : [name], dirs = dir < 0 ? [...Array(DIRS).keys()] : [dir];
+function preview(name = selA.value, dir = +selD.value, w = 'great') {
+  useSet(w); const ANIMS = SETS[w], list = Array.isArray(name) ? name : name === '*' ? orderOf(w) : [name], dirs = dir < 0 ? [...Array(DIRS).keys()] : [dir];
   const cells = []; for (const n of list) for (const d of dirs) for (let i = 0; i < ANIMS[n].n; i++) cells.push([n, d, i]);
   const cw = FW, ch = FH, cols = Math.min(cells.length, name === '*' || dir < 0 ? 8 : 6), rows = Math.ceil(cells.length / cols);
   out.width = cols * cw; out.height = rows * ch;
@@ -306,7 +374,8 @@ async function bake() {
   }
   return packAndSave(frames, meta, t0);
 }
-async function packAndSave(frames, meta, t0) {
+async function packAndSave(frames, meta, t0, w = 'great') {
+  const base = w === 'great' ? 'player' : 'player-' + w, vname = w === 'great' ? 'PLAYER_SPRITE' : 'PLAYER_' + w.toUpperCase();
   // 선반 묶기: 키 큰 순서로 줄을 채우고, 시트가 차면 새 시트
   const S = 2048, P = 2, idx = frames.map((f, i) => i).sort((a, b) => frames[b].h - frames[a].h);
   const sheets = []; let sh = null, x = 0, y = 0, rowH = 0;
@@ -323,49 +392,51 @@ async function packAndSave(frames, meta, t0) {
   for (let s = 0; s < sheets.length; s++) {
     const src = sheets[s].c, hgt = s === sheets.length - 1 ? Math.ceil(sheets[s].used / 4) * 4 : S;
     const c = document.createElement('canvas'); c.width = S; c.height = hgt; c.getContext('2d').drawImage(src, 0, 0);
-    const name = `player-${s}.webp`; meta.sheets.push(name);
+    const name = `${base}-${s}.webp`; meta.sheets.push(name);
     const blob = await new Promise(r => c.toBlob(r, 'image/webp', .92));   // PNG의 약 40% 크기, 알파는 무손실
     await fetch('/save/assets/' + name, { method: 'POST', body: blob });
     sheets[s].bytes = blob.size; sheets[s].h = hgt;
   }
   meta.frames = frames.map(f => [f.at[0], f.at[1], f.at[2], f.w, f.h, f.ox, f.oy, ...f.sw]);
-  await fetch('/save/assets/player.js', { method: 'POST', body: '// tools/sprite-gen.html이 만든 파일: 플레이어 스프라이트 시트 정보\nconst PLAYER_SPRITE = ' + JSON.stringify(meta) + ';\n' });
+  await fetch(`/save/assets/${base}.js`, { method: 'POST', body: '// tools/sprite-gen.html이 만든 파일: 플레이어 스프라이트 시트 정보\nconst ' + vname + ' = ' + JSON.stringify(meta) + ';\n' });
   const res = { frames: frames.length, sheets: sheets.map(s => `${S}x${s.h} ${(s.bytes / 1024).toFixed(0)}KB`), ms: Math.round(performance.now() - t0) };
   log.textContent = '저장 완료: ' + JSON.stringify(res);
   return res;
 }
 // ---------- Blender용 자세 내보내기: 프레임마다 관절의 로컬 위치·회전 (Three 좌표, 쿼터니언 x y z w) ----------
-async function exportPoses() {
+async function exportPoses(w = 'great') {
+  useSet(w); const ANIMS = SETS[w], ORDER = orderOf(w);
   const names = Object.keys(K).filter(n => n !== 'root'), nameOf = new Map(Object.entries(K).map(([n, o]) => [o, n]));
-  const out = { order: ORDER, dirs: DIRS, R, view: VIEW, fw: FW, fh: FH, ss: SS, el: ISO_EL, nodes: names.map(n => [n, nameOf.get(K[n].parent) || 'root']), frames: [] };
+  const out = { weapon: w, order: ORDER, dirs: DIRS, R, view: VIEW, fw: FW, fh: FH, ss: SS, el: ISO_EL, nodes: names.map(n => [n, nameOf.get(K[n].parent) || 'root']), frames: [] };
   const r5 = v => Math.round(v * 1e5) / 1e5;
   for (const n of ORDER) { const A = ANIMS[n];
     for (let i = 0; i < A.n; i++) {
       applyPose(poseAt(A, i));
       out.frames.push({ a: n, i, t: names.map(k => { const o = K[k]; return [o.position.x, o.position.y, o.position.z, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w].map(r5); }) });
     } }
-  await fetch('/save/tools/build/poses.json', { method: 'POST', body: JSON.stringify(out) });
+  await fetch(`/save/tools/build/poses${w === 'great' ? '' : '-' + w}.json`, { method: 'POST', body: JSON.stringify(out) });
   return { nodes: names.length, frames: out.frames.length };
 }
 // ---------- Blender가 렌더한 프레임(tools/build/frames/)을 다듬어 시트로 굽기 ----------
-async function bakeBlender() {
-  const t0 = performance.now(), info = await (await fetch('build/frames.json')).json();
+async function bakeBlender(w = 'great') {
+  const ANIMS = SETS[w], ORDER = orderOf(w), dir = w === 'great' ? 'frames' : 'frames-' + w, ends = w === 'twin' ? [['baseL', 'tipL']] : [];   // 쌍검은 왼손 칼 위치도 저장
+  const t0 = performance.now(), info = await (await fetch(`build/${dir}.json`)).json();
   const frames = [], meta = { R: Math.round(R / GAME_SCALE * 100) / 100, fw: FW, fh: FH, dirs: DIRS, anims: {}, sheets: [], frames: [] };
   for (const n of ORDER) {
     const A = ANIMS[n]; meta.anims[n] = { n: A.n, f: frames.length, loop: A.loop ? 1 : 0 };
     for (let i = 0; i < A.n; i++) for (let d = 0; d < DIRS; d++) {
-      const key = `${n}_${i}_${d}`, im = new Image(); im.src = `build/frames/${key}.png`; await im.decode();
+      const key = `${n}_${i}_${d}`, im = new Image(); im.src = `build/${dir}/${key}.png`; await im.decode();
       wctx.clearRect(0, 0, FW, FH); wctx.imageSmoothingQuality = 'high'; wctx.drawImage(im, 0, 0, im.width, im.height, 0, 0, FW, FH);
       const img = wctx.getImageData(0, 0, FW, FH), dd = img.data; let x0 = FW, y0 = FH, x1 = -1, y1 = -1;
       for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) if (dd[(y * FW + x) * 4 + 3] > 6) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       if (x1 < 0) { x0 = x1 = AX; y0 = y1 = AY; }
       const w = x1 - x0 + 1, h = y1 - y0 + 1, F = info[key], ax = F.anchor[0], ay = F.anchor[1], r1 = v => Math.round(v * 10) / 10;
-      frames.push({ img: wctx.getImageData(x0, y0, w, h), w, h, ox: ax - x0, oy: ay - y0, sw: [r1(F.base[0] - ax), r1(F.base[1] - ay), r1(F.tip[0] - ax), r1(F.tip[1] - ay)] });
+      frames.push({ img: wctx.getImageData(x0, y0, w, h), w, h, ox: ax - x0, oy: ay - y0, sw: [r1(F.base[0] - ax), r1(F.base[1] - ay), r1(F.tip[0] - ax), r1(F.tip[1] - ay), ...ends.flatMap(([a, b]) => [r1(F[a][0] - ax), r1(F[a][1] - ay), r1(F[b][0] - ax), r1(F[b][1] - ay)])] });
     }
   }
-  return packAndSave(frames, meta, t0);
+  return packAndSave(frames, meta, t0, w);
 }
 document.getElementById('prevB').onclick = () => preview();
 document.getElementById('bakeB').onclick = () => bake();
-window.SG = { preview, bake, exportPoses, bakeBlender, ANIMS, K, applyPose, shoot, cam, renderer };
+window.SG = { preview, bake, exportPoses, bakeBlender, SETS, useSet, ANIMS, K, applyPose, shoot, cam, renderer };
 preview('*', 1);

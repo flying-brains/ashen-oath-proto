@@ -114,17 +114,67 @@ function frame(ts) {
 }
 
 // ---------- 메뉴·진행 (로그라이트: 막 이야기 → 지도 → 칸 → 보상 → 지도 … → 보스 → 다음 막) ----------
-const OVS = ['ov-title', 'ov-pause', 'ov-end', 'ov-perk', 'ov-story', 'ov-map', 'ov-choice', 'ov-dev', 'ov-tut', 'ov-codex', 'ov-prac'];
+const OVS = ['ov-title', 'ov-pause', 'ov-end', 'ov-perk', 'ov-story', 'ov-map', 'ov-choice', 'ov-dev', 'ov-tut', 'ov-codex', 'ov-prac', 'ov-wep'];
 const hideOv = () => { for (const id of OVS) $(id).classList.add('hide'); };
 function fmtTime(s) { s = Math.round(s); return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`; }
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
+// ---------- 무기 선택 (새 판을 시작할 때마다) ----------
+let wepSel = 'great', wepT0 = 0;
+function openWeapon() {
+  audioInit(); sfx('ui'); hideOv(); wepSel = lastWeapon();
+  const box = $('wepC'); box.textContent = '';
+  for (const [k, W] of Object.entries(WEAPONS)) {
+    psLoad(k);
+    const b = el('button', 'wep'), cv = el('canvas'), dl = el('dl'); b.dataset.w = k; cv.width = 300; cv.height = 260;
+    ['속도', '피해', '붕괴'].forEach((n, i) => { const dd = el('dd'); for (let j = 1; j <= 5; j++) dd.appendChild(el('i', j <= W.bars[i] ? 'on' : '')); dd.setAttribute('aria-label', `${W.bars[i]} / 5`); dl.append(el('dt', null, n), dd); });
+    b.append(cv, el('b', null, W.n), el('span', null, W.line), dl, ...W.d.map(t => el('p', null, t)));
+    b.addEventListener('click', () => { sfx('ui'); wepPick(k); }); box.appendChild(b);
+  }
+  wepPick(wepSel); $('ov-wep').classList.remove('hide'); $('wepGo').focus({ preventScroll: true }); requestAnimationFrame(wepAnim);
+}
+function wepPick(k) { wepSel = k; wepT0 = performance.now(); for (const b of $('wepC').children) { const on = b.dataset.w === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
+// 카드 그림: 고른 무기는 4타 콤보와 차지를 되풀이해 보여 주고 나머지는 대기 자세
+function wepAnim() {
+  if ($('ov-wep').classList.contains('hide')) return;
+  const now = performance.now();
+  for (const b of $('wepC').children) {
+    const k = b.dataset.w, W = WEAPONS[k], PS = PSETS[k], g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 300, 260); if (!psReady(k)) continue;
+    let a = 'idle', f = now / 400, d = 1, z = 0;
+    if (k === wepSel) {
+      let t = (now - wepT0) / 1000; const L = W.hits.map(H => H.st + H.ac + H.rc * .5), sum = L.reduce((x, y) => x + y, 0), all = .5 + sum + 1.7; t = t % all - .5;
+      if (t >= 0 && t < sum) {
+        let i = 0; while (t >= L[i]) t -= L[i++];
+        const H = W.hits[i], s = (t - H.st * .6) / (H.ac + H.st * .4 + .04), r = clamp((t - H.st - H.ac) / H.rc, 0, 1);
+        if (H.arc >= 360) { a = 'spin'; f = s <= 0 ? 0 : s < 1 ? 1 : 2; if (s > 0 && s < 1) d = 1 - Math.round(s * 8); }
+        else if (H.arc < 90) { a = H.an || 'thrust'; f = H.an ? smashF(s, r) : s <= 0 ? 0 : s < 1 ? 1 + s : 3 + r; } else { a = i % 2 ? 'slashB' : 'slashA'; f = s <= 0 ? 0 : s < 1 ? 1 + s * 4 : 5; }
+      } else if ((t -= sum) >= 0) {
+        if (t < .6) { a = 'heavy'; f = 0; }
+        else if (t < 1.35) { const u = t - .6;
+          if (W.leap) { a = 'leap'; const q = u / .42; f = q < .22 ? 0 : q < .58 ? 1 : q < .9 ? 2 : 3; z = q < 1 ? Math.sin(Math.PI * q) * 42 : 0; }
+          else if (W.pierce) { a = 'pierce'; f = u < .06 ? 0 : u < .3 ? 1 : 2; } else { a = 'heavy'; f = Math.min(5, u / .22 * 5); } }
+      }
+    }
+    const A = PS.anims[a], c = psCell(PS, A, Math.floor(f), d), s = 1.45, by = 222;
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(150, by, 46, 23, 0, 0, TAU); g.fill();
+    g.drawImage(psImgs[k][c[0]], c[1], c[2], c[3], c[4], 150 - c[5] * s, by - z - c[6] * s, c[3] * s, c[4] * s);
+  }
+  requestAnimationFrame(wepAnim);
+}
+// 개발자 테스트·보스 연습의 무기 고르기
+function wepChips(id, cur, pick) {
+  const box = $(id); box.textContent = '';
+  for (const [k, W] of Object.entries(WEAPONS)) { const c = el('button', 'chip' + (cur === k ? ' on' : ''), W.n); c.addEventListener('click', () => { sfx('ui'); psLoad(k); pick(k); }); box.appendChild(c); }
+  psLoad(cur);
+}
+
 // 새 판: 1막 이야기부터
 function play() {
-  audioInit(); clearRun(); G.tut = null; clearTutUi(); newGame(); G.run = newRunState(); cam.x = cam.y = 0; paused = false; hideOv(); openStory(0);
+  saveWeapon(wepSel);
+  audioInit(); clearRun(); G.tut = null; clearTutUi(); newGame(null, wepSel); G.run = newRunState(); cam.x = cam.y = 0; paused = false; hideOv(); openStory(0);
 }
 function continueRun() {
-  const sv = loadRun(); if (!sv) { play(); return; }
+  const sv = loadRun(); if (!sv) { openWeapon(); return; }
   audioInit(); G.tut = null; clearTutUi(); newGame(sv); G.run = Object.assign(newRunState(), sv); delete G.run.perks; cam.x = cam.y = 0; paused = false; hideOv();
   if (sv.inNode) enterNode(runMap().all[sv.inNode] || null, true); else openMap();
 }
@@ -186,7 +236,7 @@ function nodeDone() {
 }
 
 // ---------- 개발자 테스트: 고른 적과 바로 싸움 (판·저장과 무관) ----------
-const DEV = { t: 'brute', n: 1, act: 0, god: false, perks: {}, sp: '' };
+const DEV = { t: 'brute', n: 1, act: 0, god: false, perks: {}, sp: '', wep: 'great' };
 function devOpen() {
   G.dev = null; G.run = null; G.tut = null; clearTutUi(); paused = false; hideOv(); G.mode = 'dev';
   G.en = []; G.proj = []; G.hz = []; G.zones = []; $('boss').classList.add('hide'); $('boss2').classList.add('hide');
@@ -200,6 +250,7 @@ function devOpen() {
   chips('devE', Object.keys(ETYPES).filter(k => !ETYPES[k].tut && !ETYPES[k].still).map(k => [k, ETYPES[k].name, ETYPES[k].boss ? 'boss' : '']), 't');
   chips('devN', [1, 2, 3, 5].map(n => [n, '×' + n]), 'n');
   chips('devS', [['', '없음'], ...Object.keys(OBJS).map(k => ['obj:' + k, OBJS[k].n]), ...Object.keys(FORMS).map(k => ['form:' + k, FORMS[k].n]), ...Object.keys(MODS).map(k => ['mod:' + k, MODS[k].n])], 'sp');
+  wepChips('devW', DEV.wep, k => { DEV.wep = k; devOpen(); });
   chips('devA', ACTS.map((A, i) => [i, A.sub]), 'act');
   const pb = $('devP'); pb.textContent = '';   // 각인: 누를 때마다 단계 +1, 최대에서 한 번 더 누르면 해제
   for (const P of [...PERKS, ...Object.values(OATHS)]) {
@@ -213,7 +264,7 @@ function devOpen() {
 }
 function devFight() {
   const T = ETYPES[DEV.t], n = T.boss ? 1 : DEV.n;
-  audioInit(); newGame(); beginAct(DEV.sp ? clamp(DEV.act, 1, 2) : DEV.act); G.run = null; G.dev = Object.assign({}, DEV);
+  audioInit(); newGame(null, DEV.wep); beginAct(DEV.sp ? clamp(DEV.act, 1, 2) : DEV.act); G.run = null; G.dev = Object.assign({}, DEV);
   for (const [id, lv] of Object.entries(DEV.perks)) for (let i = 0; i < lv; i++) applyPerk(id); cam.x = cam.y = 0; paused = false; hideOv(); G.mode = 'play';
   if (DEV.sp) { const [a, b] = DEV.sp.split(':'), act = clamp(DEV.act, 1, 2), sd = Math.floor(Math.random() * 1e6); startWave(makeSpecial(genEncounter(sd, act, 3, false), act, { [a]: b }, mkRng(sd))); return; }   // 특수 전투 (고른 적 대신 무작위 구성)
   const MB = T.boss && MID_BOSSES.find(W => W.g[0].includes(DEV.t)), bk = MB && MB.home !== DEV.act ? bossScale(MB.home, DEV.act) : null;   // 고른 막에 맞춘 보스 배율
@@ -231,7 +282,7 @@ function goTitle() {
 
 // ---------- 보스 연습: 한 번이라도 만난 보스와 각인 없이 싸움 (막 1~3 배율) ----------
 const BOSS_KEY = 'ashen-oath-bosses', PRAC_LIST = ['warlord', 'witch', 'orden', 'varkus', 'kail', 'hunter', 'goblin', 'oath'];
-const PRAC = { b: null, act: 0 };
+const PRAC = { b: null, act: 0, wep: null };
 const seenBosses = () => { try { return JSON.parse(localStorage.getItem(BOSS_KEY) || '{}'); } catch (e) { return {}; } };
 function markBoss(b) { const s = seenBosses(); if (s[b]) return; s[b] = 1; try { localStorage.setItem(BOSS_KEY, JSON.stringify(s)); } catch (e) { } }
 const pracName = b => b === 'kail' ? '맹세의 두 증인 카일 & 세라' : ETYPES[b].name;
@@ -247,6 +298,8 @@ function pracOpen() {
   }
   const ab = $('pracA'); ab.textContent = '';
   for (let i = 0; i < 3; i++) { const c = el('button', 'chip' + (PRAC.act === i ? ' on' : ''), ACTS[i].sub); c.addEventListener('click', () => { PRAC.act = i; sfx('ui'); pracOpen(); }); ab.appendChild(c); }
+  if (!PRAC.wep) PRAC.wep = lastWeapon();
+  wepChips('pracW', PRAC.wep, k => { PRAC.wep = k; pracOpen(); });
   $('pracGo').disabled = !PRAC.b;
   $('pracH').textContent = PRAC.b ? `${pracName(PRAC.b)} · ${ACTS[PRAC.act].sub} 난이도 · 각인 없음` : '아직 만난 보스가 없습니다. 판을 진행해 보스를 만나면 여기서 연습할 수 있습니다.';
   $('ov-prac').classList.remove('hide');
@@ -254,7 +307,7 @@ function pracOpen() {
 function pracFight() {
   if (!PRAC.b) return;
   const W = bossWave(PRAC.b);
-  audioInit(); newGame(); beginAct(PRAC.act); G.run = null; G.dev = { prac: true }; cam.x = cam.y = 0; paused = false; hideOv(); G.mode = 'play';
+  audioInit(); newGame(null, PRAC.wep || 'great'); beginAct(PRAC.act); G.run = null; G.dev = { prac: true }; cam.x = cam.y = 0; paused = false; hideOv(); G.mode = 'play';
   startWave(Object.assign({}, W, { g: W.g.map(x => x.slice()), bk: W.home === PRAC.act ? null : bossScale(W.home, PRAC.act), sub: `보스 연습 · ${ACTS[PRAC.act].sub} 난이도` }));
 }
 
@@ -354,7 +407,7 @@ function closeCodex() { $('ov-codex').classList.add('hide'); if (cdxBack) $(cdxB
 function perkText() {
   const L = [...PERKS, ...Object.values(OATHS)].filter(P => pk(P.id)).map(P => P.max > 1 ? `${P.name} ${pk(P.id)}` : P.name);
   const T = Object.entries(TAGS).map(([t, v]) => `${v.n} ${Math.min(OATH_NEED, tagCount(t))}/${OATH_NEED}`).join(' · ');
-  return (L.length ? '각인: ' + L.join(' · ') : '아직 각인이 없습니다') + '  |  계열 ' + T;
+  return `무기: ${wp().n}  |  ` + (L.length ? '각인: ' + L.join(' · ') : '아직 각인이 없습니다') + '  |  계열 ' + T;
 }
 
 // ---------- 휴식·상점·사건: 공용 선택 화면 ----------
@@ -447,7 +500,7 @@ function showEnd() {
 function refreshTitle() {
   const sv = loadRun(), b = $('contB');
   $('tutB').textContent = tutDone() ? '튜토리얼 ✓' : '튜토리얼';
-  b.hidden = !sv; if (sv) b.textContent = `이어하기 · ${ACTS[sv.act].sub}${sv.inNode ? ' 전투 다시' : ' 지도'}`;
+  b.hidden = !sv; if (sv) b.textContent = `이어하기 · ${ACTS[sv.act].sub}${sv.inNode ? ' 전투 다시' : ' 지도'} · ${wepOf(sv).n}`;
 }
 
 function unlockToast(c) { const L = checkUnlocks(c); if (L.length) { toast(`새 각인 해금: ${L.map(P => P.name).join(', ')}`); sfx('perk'); } }
@@ -556,7 +609,9 @@ function start(data) {
   addEventListener('resize', resize);
   newGame(); $('banner').classList.remove('on'); bannerT = 0;   // 타이틀 뒤 배경용
   refreshTitle();
-  $('startB').addEventListener('click', play);
+  $('startB').addEventListener('click', openWeapon);
+  $('wepGo').addEventListener('click', play);
+  $('wepX').addEventListener('click', () => { sfx('ui'); goTitle(); });
   $('contB').addEventListener('click', continueRun);
   $('allB').addEventListener('click', () => { sfx('ui'); goTitle(); });   // 판이 끝나면 처음 화면으로
   $('retryB').addEventListener('click', giveUp);
@@ -578,7 +633,7 @@ function start(data) {
   { let n = 0, t0 = 0; $('ov-title').querySelector('h1').addEventListener('click', () => {   // 숨긴 개발자 테스트: 제목을 빠르게 5번 누르면 나타남
     const now = performance.now(); n = now - t0 < 600 ? n + 1 : 1; t0 = now; if (n >= 5) { $('devB').hidden = false; sfx('ui'); } }); }
   $('tutDoneB').addEventListener('click', goTitle);
-  $('tutPlayB').addEventListener('click', play);
+  $('tutPlayB').addEventListener('click', openWeapon);
   $('exitB').addEventListener('click', goTitle);
   $('mapCdx').addEventListener('click', () => openCodex('ov-map'));
   $('perkCdx').addEventListener('click', () => openCodex('ov-perk'));
@@ -595,7 +650,7 @@ function start(data) {
   $('fsGoB').addEventListener('click', () => { if (!fsEl()) toggleFs(); });
   // 모바일 가로: 메뉴 버튼(새로 시작·이어하기·계속 등)을 누를 때 전체화면도 함께 켬 (버튼 탭이어야 브라우저가 허용)
   document.addEventListener('click', e => {
-    const b = e.target.closest?.('.go, .pk, #mapS .n.can'); if (!b || /^(pauseFsB|fsGoB)$/.test(b.id)) return;
+    const b = e.target.closest?.('.go, .pk, .wep, #mapS .n.can'); if (!b || /^(pauseFsB|fsGoB)$/.test(b.id)) return;
     if (fsGateNeeded()) toggleFs();
   }, true);
   document.addEventListener('fullscreenchange', syncFs); document.addEventListener('webkitfullscreenchange', syncFs);

@@ -1,5 +1,6 @@
 # 이등신 기사 플레이어를 Blender에서 만들고, sprite-gen.js가 내보낸 자세(tools/build/poses.json)대로 8방향 렌더링한다.
 # Blender에서: exec(open(r'<이 파일>').read()); build(); render_frames(0, 424)
+# 무기별: build('hammer') · build('twin') → poses-<무기>.json 을 읽고 frames-<무기>/ 에 렌더
 # 좌표: 관절과 부품은 Three.js 방식(앞 +X, 위 +Y, 오른쪽 +Z)으로 두고, 맨 위 빈 객체가 Blender(Z 위)로 돌려 준다.
 import bpy, bmesh, json, math, os
 from mathutils import Matrix, Vector, Quaternion, Euler
@@ -114,9 +115,10 @@ def sheet(name, parent, mat, rows, **k):          # 망토: 위→아래 줄마�
     return ob
 
 # ---------- 장면 ----------
-def build():
-    global COL, J, POSES, CAM
-    POSES = json.load(open(os.path.join(BUILD, 'poses.json'), encoding='utf-8'))
+def build(weapon='great'):
+    global COL, J, POSES, CAM, WEAPON, SUF
+    WEAPON = weapon; SUF = '' if weapon == 'great' else '-' + weapon
+    POSES = json.load(open(os.path.join(BUILD, 'poses%s.json' % SUF), encoding='utf-8'))
     for ob in list(bpy.data.objects): bpy.data.objects.remove(ob, do_unlink=True)
     for m in list(bpy.data.materials):
         if m.name.startswith('K_'): bpy.data.materials.remove(m)
@@ -211,15 +213,7 @@ def build_body():
         cyl('bracer' + n, P['fa' + n], 'silver', .044, .053, .11, loc=(0, -.075, 0))
         cyl('bracerBand' + n, P['fa' + n], 'red', .055, .055, .022, loc=(0, -.11, 0), outline=False)
         sph('glove' + n, P['hand' + n], 'black', .046, seg=14, scale=(1, 1.1, 1))
-    # 대검: 칼자루(갈색), 금 손잡이 장식, 넓은 칼날과 홈
-    sw = P['sword']
-    cyl('grip', sw, 'grip', .022, .022, .21, seg=12, rot=(0, 0, math.pi / 2))
-    sph('pommel', sw, 'gold', .034, seg=12, loc=(-.115, 0, 0))
-    box('guard', sw, 'gold', .045, .31, .055, loc=(.12, 0, 0))
-    for s in (1, -1): box('guardEnd%d' % s, sw, 'gold', .06, .04, .06, loc=(.12, .16 * s, 0), rot=(0, 0, .785))
-    sph('guardGem', sw, 'red', .02, seg=10, loc=(.12, 0, .03), outline=False)
-    prism('blade', sw, 'blade', [(.14, -.08), (.9, -.08), (1.0, .0), (.93, .08), (.14, .08)], .03)
-    box('fuller', sw, 'fuller', .62, .026, .034, loc=(.48, 0, 0), outline=False, bevel=0)
+    {'great': build_great, 'hammer': build_hammer, 'twin': build_twin}[WEAPON]()
     # 다리: 검은 허벅지, 은 무릎·정강이(붉은 띠), 은 장화
     for n in ('R', 'L'):
         cyl('thigh' + n, P['th' + n], 'black', .05, .046, .19, loc=(0, -.09, 0))
@@ -232,6 +226,43 @@ def build_body():
     # 망토: 두 마디, 몸 쪽으로 감싸듯 굽음
     sheet('cape1', P['cape1'], 'red', [(0, .26, .04), (-.1, .3, .06), (-.205, .33, .08)])
     sheet('cape2', P['cape2'], 'red', [(0, .33, .08), (-.11, .37, .09), (-.22, .41, .1)])
+
+def build_great():
+    P = J
+    # 대검: 칼자루(갈색), 금 손잡이 장식, 넓은 칼날과 홈
+    sw = P['sword']
+    cyl('grip', sw, 'grip', .022, .022, .21, seg=12, rot=(0, 0, math.pi / 2))
+    sph('pommel', sw, 'gold', .034, seg=12, loc=(-.115, 0, 0))
+    box('guard', sw, 'gold', .045, .31, .055, loc=(.12, 0, 0))
+    for s in (1, -1): box('guardEnd%d' % s, sw, 'gold', .06, .04, .06, loc=(.12, .16 * s, 0), rot=(0, 0, .785))
+    sph('guardGem', sw, 'red', .02, seg=10, loc=(.12, 0, .03), outline=False)
+    prism('blade', sw, 'blade', [(.14, -.08), (.9, -.08), (1.0, .0), (.93, .08), (.14, .08)], .03)
+    box('fuller', sw, 'fuller', .62, .026, .034, loc=(.48, 0, 0), outline=False, bevel=0)
+
+def build_hammer():
+    # 전투 망치: 가죽 감은 긴 자루, ±Y 양쪽이 때리는 면. 때리는 면은 붉게 달군 문양과 금 테
+    sw = J['sword']
+    cyl('shaft', sw, 'grip', .021, .021, .9, seg=12, loc=(.27, 0, 0), rot=(0, 0, math.pi / 2))
+    for x in (-.13, -.03, .07): cyl('wrap%d' % round(x * 100), sw, 'black', .026, .026, .05, seg=12, loc=(x, 0, 0), rot=(0, 0, math.pi / 2), outline=False)
+    sph('pommel', sw, 'gold', .036, seg=12, loc=(-.2, 0, 0))
+    cyl('collar', sw, 'gold', .036, .03, .05, seg=12, loc=(.61, 0, 0), rot=(0, 0, math.pi / 2))
+    box('head', sw, 'silver_d', .17, .24, .17, loc=(.75, 0, 0), bevel=.02)
+    for s in (1, -1):
+        box('band%d' % s, sw, 'gold', .188, .03, .188, loc=(.75, .115 * s, 0), bevel=.008)
+        box('face%d' % s, sw, 'silver', .215, .085, .215, loc=(.75, .172 * s, 0), bevel=.022)
+        box('rune%d' % s, sw, 'red', .1, .012, .1, loc=(.75, .217 * s, 0), rot=(0, .785, 0), outline=False, bevel=0)
+        box('gem%d' % s, sw, 'red', .075, .075, .012, loc=(.75, 0, .09 * s), rot=(0, 0, .785), outline=False, bevel=0)
+    cyl('spike', sw, 'silver', .002, .04, .09, seg=4, loc=(.875, 0, 0), rot=(0, 0, -math.pi / 2))
+
+def build_twin():
+    # 쌍검: 짧은 양날 칼 두 자루
+    for p, n in ((J['sword'], 'R'), (J['swordL'], 'L')):
+        cyl('grip' + n, p, 'grip', .019, .019, .13, seg=12, rot=(0, 0, math.pi / 2))
+        sph('pommel' + n, p, 'gold', .027, seg=12, loc=(-.075, 0, 0))
+        box('guard' + n, p, 'gold', .032, .17, .042, loc=(.075, 0, 0))
+        for s in (1, -1): box('guardEnd%s%d' % (n, s), p, 'gold', .045, .03, .045, loc=(.092, .085 * s, 0), rot=(0, 0, .785))
+        prism('blade' + n, p, 'blade', [(.09, -.045), (.42, -.055), (.56, -.03), (.65, 0), (.56, .03), (.42, .055), (.09, .045)], .022)
+        box('fuller' + n, p, 'red', .3, .014, .026, loc=(.27, 0, 0), outline=False, bevel=0)
 
 def set_pose(fi, d):
     F = POSES['frames'][fi]
@@ -246,8 +277,8 @@ def px(ob):
 
 def render_frames(start, end):
     import time
-    t0 = time.time(); os.makedirs(os.path.join(BUILD, 'frames'), exist_ok=True)
-    info_path = os.path.join(BUILD, 'frames.json')
+    t0 = time.time(); os.makedirs(os.path.join(BUILD, 'frames' + SUF), exist_ok=True)
+    info_path = os.path.join(BUILD, 'frames%s.json' % SUF)
     info = json.load(open(info_path)) if os.path.exists(info_path) and start > 0 else {}
     D = POSES['dirs']; jobs = [(fi, d) for fi in range(len(POSES['frames'])) for d in range(D)]
     sc = bpy.context.scene
@@ -255,7 +286,8 @@ def render_frames(start, end):
         F = POSES['frames'][fi]; key = '%s_%d_%d' % (F['a'], F['i'], d)
         set_pose(fi, d); bpy.context.view_layer.update()
         info[key] = {'anchor': px(J['root']), 'base': px(J['sBase']), 'tip': px(J['sTip'])}
-        sc.render.filepath = os.path.join(BUILD, 'frames', key + '.png')
+        if WEAPON == 'twin': info[key].update(baseL=px(J['sBaseL']), tipL=px(J['sTipL']))
+        sc.render.filepath = os.path.join(BUILD, 'frames' + SUF, key + '.png')
         bpy.ops.render.render(write_still=True)
     json.dump(info, open(info_path, 'w'))
     return '%d..%d of %d in %.1fs' % (start, min(end, len(jobs)), len(jobs), time.time() - t0)

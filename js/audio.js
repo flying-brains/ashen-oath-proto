@@ -102,7 +102,7 @@ function aOut(t, vol, pan, wet) {
   if (wet) g.connect(aGain(wet, AU.sfxWet));
   return g;
 }
-const SGAP = { hit: .035, block: .05, swing: .03, eswing: .06, slam: .06, arrow: .06, fire: .07, spawn: .14, die: .05, telY: .08, telR: .08, cast: .15, bark: .15, fuse: .1, leap: .1,
+const SGAP = { hit: .035, block: .05, swing: .03, swingH: .05, swingT: .03, eswing: .06, slam: .06, arrow: .06, fire: .07, spawn: .14, die: .05, telY: .08, telR: .08, cast: .15, bark: .15, fuse: .1, leap: .1,
   bell: .2, echo: .08, chain: .15, hz_lance: .08, dig: .2, breath: .3, shell: .2, boom: .06, hz_lava: .08, hz_shard: .08, hz_curse: .08, hzw_lava: .3, hzw_shard: .3, curse: .15, charge: .05, ui: .05 };
 const sLast = {};
 let sBudget = 0, sBudgetT = 0;
@@ -144,6 +144,8 @@ function sfxTel(e, A) {
 }
 const SFX = {
   swing(t, r, v, p) { aNz(aOut(t, v, p), t, .16, .2, 'bandpass', 700 * r, 2800 * r, 1.3, .035); },
+  swingH(t, r, v, p) { const o = aOut(t, v, p); aNz(o, t, .3, .26, 'bandpass', 260 * r, 1300 * r, 1.1, .08); aTn(o, t + .04, 'sine', 95 * r, 48, .22, .22); },   // 해머: 낮고 무거운 바람 소리
+  swingT(t, r, v, p) { aNz(aOut(t, v, p), t, .1, .17, 'bandpass', 1500 * r, 5200 * r, 1.6, .02); },   // 쌍검: 짧고 날카롭게
   eswing(t, r, v, p) { aNz(aOut(t, v, p), t, .22, .17, 'bandpass', 350 * r, 1500 * r, 1.2, .06); },
   slam(t, r, v, p) { const o = aOut(t, v, p, .2); aTn(o, t, 'sine', 110 * r, 38, .35, .5); aNz(o, t, .35, .4, 'lowpass', 900, 160, .8); },
   leap(t, r, v, p) { aNz(aOut(t, v, p), t, .55, .16, 'bandpass', 220 * r, 1300 * r, 1.4, .35); },

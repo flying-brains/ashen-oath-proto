@@ -2,7 +2,8 @@
 const SHOTS = new Set(['volley', 'snipe', 'net', 'rain', 'hop']);
 window.BOT = function (W, opt = {}) {
   const maxT = opt.maxT || 150, skill = opt.skill ?? 1;   // skill: 1 = 숙련(반응 오차 작음), 0.5 = 보통
-  newGame(); beginAct(opt.act || 0); G.run = null; G.dev = { god: true }; G.tut = null; paused = true; G.mode = 'play';
+  newGame(null, opt.wep || 'great'); beginAct(opt.act || 0);   // wep: 무기 · charge: 차지 공격을 섞을 확률
+  let hold = 0; G.run = null; G.dev = { god: true }; G.tut = null; paused = true; G.mode = 'play';
   for (const id of opt.perks || []) applyPerk(id);
   startWave(W);
   const p = G.p, log = { hits: {}, dmg: {}, t: 0, win: false, dodges: 0, parries: 0, outOfDodge: 0, burst: 0 };
@@ -22,6 +23,7 @@ window.BOT = function (W, opt = {}) {
   try {
     for (let f = 0; f < maxT * 60; f++) {
       const dt = 1 / 60; let busy = false;
+      if (hold > 0 && (hold -= dt) <= 0) { input.held.atk = false; releaseAttack(); }
       const boss = G.en.find(e => e.T.boss && e.st !== 'dead' && e.st !== 'downed') || G.en.find(e => e.st !== 'dead' && e.st !== 'spawn');
       // 1) 적 공격 준비
       for (const e of G.en) {
@@ -75,15 +77,15 @@ window.BOT = function (W, opt = {}) {
         if (boss.st === 'broken' && d < 2.5) { stop(); pressAttack(); releaseAttack(); }
         else if (d > 1.8) { setMove(angTo(p, boss)); }
         else {
-          stop(); if ((atkT -= dt) <= 0) { atkT = .28; pressAttack(); releaseAttack(); }
+          stop(); if (hold <= 0 && (atkT -= dt) <= 0) { atkT = .28; pressAttack(); if (Math.random() < (opt.charge || 0)) { input.held.atk = true; hold = 1.06; } else releaseAttack(); }
           if (p.mom >= 100) useUlt(); else if (p.cd[1] <= 0 && p.mom >= MOM_BAR) useSkill(1); else if (p.cd[0] <= 0 && p.mom >= MOM_BAR * 2) useSkill(0);
         }
       }
       step(dt); log.t += dt;
-      const alive = G.en.some(e => e.T.boss && e.st !== 'dead'); if (alive) seen = true;
+      const alive = W.boss ? G.en.some(e => e.T.boss && e.st !== 'dead') : waveLeft() > 0; if (alive) seen = true;
       if (seen && !alive) { log.win = true; break; }
     }
-  } finally { hurtPlayer = orig; stop(); }
+  } finally { hurtPlayer = orig; input.held.atk = false; stop(); }
   log.taken = Math.round(G.stats.dmgTaken); log.t = +log.t.toFixed(1); log.dps = +(log.taken / log.t).toFixed(1);
   return log;
 };

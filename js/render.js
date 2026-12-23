@@ -162,7 +162,7 @@ function drawGround() {
       ctx.beginPath(); ctx.arc(0, 0, e.T.r + .35, -1.1, 1.1); ctx.stroke(); ctx.restore();
     }
   }
-  if (G.p.st !== 'dead') shadow(G.p.x, G.p.y, .45);
+  if (G.p.st !== 'dead') shadow(G.p.x, G.p.y, .45 * (1 - (G.p.z || 0) * .25));
   for (const b of G.proj) {
     shadow(b.x, b.y, b.kind === 'blade' ? .22 : .12);
     if (!(b.hold > 0) || b.hold > .55) continue;   // 맹세의 검: 다음에 날아올 칼의 길을 노란 띠로 미리 보여 줌
@@ -320,7 +320,8 @@ function drawGround() {
   }
   // 차지 링
   const p = G.p;
-  if (p.st === 'charge') {
+  if (p.st === 'charge' && !wepOf(p).heavy) drawChargeAim(p);
+  else if (p.st === 'charge') {
     // 지금 놓으면 맞는 범위(1단계 부채꼴, 2단계 원). 1단계 전에는 다음 단계 범위를 흐린 점선으로
     const lv = p.chargeLv, H = HEAVY[Math.max(1, lv)], full = H.arc >= 360, h = full ? Math.PI : H.arc / 2 * Math.PI / 180;
     const col = lv === 2 ? '255,210,63' : '255,138,74', pulse = .85 + Math.sin(G.t * 14) * .15;
@@ -338,9 +339,32 @@ function drawGround() {
     ctx.strokeStyle = lv === 2 ? '#ffd23f' : lv === 1 ? '#ff8a4a' : '#d0c4b0';
     ctx.beginPath(); ctx.arc(p.x, p.y, .7, -Math.PI / 2, -Math.PI / 2 + pr * TAU); ctx.stroke();
   }
+  if (p.st === 'skill' && p.skill.k === 'leap' && !p.skill.done) {   // 해머가 떨어질 자리
+    const S = p.skill, R = wepOf(p).leap[S.lv].r; ctx.strokeStyle = 'rgba(255,210,63,.8)'; ctx.lineWidth = .08; ctx.beginPath(); ctx.arc(S.x1, S.y1, R, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,210,63,.14)'; ctx.beginPath(); ctx.arc(S.x1, S.y1, R * Math.min(1, p.t / S.dur), 0, TAU); ctx.fill();
+  }
   if (p.st === 'skill' && p.skill.k === 'stance') {
     ctx.strokeStyle = `rgba(255,210,63,${.5 + Math.sin(G.t * 30) * .3})`; ctx.lineWidth = .1; ctx.beginPath(); ctx.arc(p.x, p.y, 1.1, 0, TAU); ctx.stroke();
   }
+}
+
+// 해머·쌍검 차지: 떨어질 자리(원) 또는 꿰뚫을 길(띠). 1단계 전에는 1단계 범위를 흐린 점선으로
+function drawChargeAim(p) {
+  const W = wepOf(p), lv = p.chargeLv, n = Math.max(1, lv), col = lv === 2 ? '255,210,63' : '255,138,74', pulse = .85 + Math.sin(G.t * 14) * .15;
+  ctx.save(); ctx.lineWidth = lv ? .09 : .06; ctx.strokeStyle = lv ? `rgba(${col},${.85 * pulse})` : 'rgba(235,225,205,.55)'; ctx.fillStyle = `rgba(${col},${.13 * pulse})`; if (!lv) ctx.setLineDash([.3, .25]);
+  if (W.leap) {
+    const L = leapSpot(n), r = W.leap[n].r;
+    ctx.beginPath(); ctx.arc(L.x, L.y, r, 0, TAU); if (lv) ctx.fill(); ctx.stroke();
+    ctx.setLineDash([.25, .2]); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(L.x, L.y); ctx.stroke();
+  } else {
+    const t = nearest(p, W.aim, e => Math.abs(angDiff(p.face, angTo(p, e))) < .3), { a, len } = pierceAim(t), w = W.pr.w;
+    ctx.translate(p.x, p.y); ctx.rotate(a); ctx.beginPath(); ctx.rect(0, -w, len, w * 2); if (lv) ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); for (let i = 0; i < n; i++) { const x = len - .5 - i * .55; ctx.moveTo(x - .4, -.5); ctx.lineTo(x, 0); ctx.lineTo(x - .4, .5); } ctx.stroke();   // 화살표 수 = 돌진 횟수
+  }
+  ctx.restore();
+  const pr = clamp(p.holdT / chargeK(), 0, 1);
+  ctx.lineWidth = .1; ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.arc(p.x, p.y, .7, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = lv === 2 ? '#ffd23f' : lv === 1 ? '#ff8a4a' : '#d0c4b0'; ctx.beginPath(); ctx.arc(p.x, p.y, .7, -Math.PI / 2, -Math.PI / 2 + pr * TAU); ctx.stroke();
 }
 
 // ---------- 캐릭터 ----------
@@ -378,10 +402,17 @@ function playerSword(p, sf) {
   return -Math.PI / 2 - side * .7;
 }
 // ---------- 플레이어 스프라이트: tools/sprite-gen.html이 3D 모델을 8방향으로 구운 시트 ----------
-const PS = typeof PLAYER_SPRITE !== 'undefined' ? PLAYER_SPRITE : null;
-const psImg = PS ? PS.sheets.map(n => { const i = new Image(); i.src = 'assets/' + n; return i; }) : [];
-let psOk = false;
-const psReady = () => psOk || (psOk = !!PS && psImg.every(i => i.complete && i.naturalWidth > 0));
+// 무기마다 시트가 따로 있음. 그림은 처음 필요할 때(또는 무기 선택 화면에서) 불러옴
+const PSETS = {
+  great: typeof PLAYER_SPRITE !== 'undefined' ? PLAYER_SPRITE : null,
+  hammer: typeof PLAYER_HAMMER !== 'undefined' ? PLAYER_HAMMER : null,
+  twin: typeof PLAYER_TWIN !== 'undefined' ? PLAYER_TWIN : null,
+};
+const psImgs = {}, psOk = {};
+function psLoad(w) { if (PSETS[w] && !psImgs[w]) psImgs[w] = PSETS[w].sheets.map(n => { const i = new Image(); i.src = 'assets/' + n; return i; }); return psImgs[w]; }
+const psReady = w => psOk[w] || (psOk[w] = !!psLoad(w) && psImgs[w].every(i => i.complete && i.naturalWidth > 0));
+psLoad('great');
+const smashF = (s, r) => s <= 0 ? 0 : s < .18 ? 1 : s < .4 ? 2 : 3 + r;   // 해머 3타: 판정 순간(s 약 .42)에 망치가 땅에 닿아 있게
 // 상태 → 동작 이름, 프레임(소수), 바라보는 월드 각도
 function pFrame(p) {
   let a = 'idle', f = 0, face = p.face;
@@ -395,7 +426,7 @@ function pFrame(p) {
     case 'atk': case 'heavy': {
       const H = p.hit, [s, r] = swing(H);
       if (H.arc >= 360) spin(s, r);
-      else if (H.arc < 90) { a = 'thrust'; f = s <= 0 ? 0 : s < 1 ? 1 + s : 3 + r; }
+      else if (H.arc < 90) { a = H.an || 'thrust'; f = H.an ? smashF(s, r) : s <= 0 ? 0 : s < 1 ? 1 + s : 3 + r; }
       else { a = p.st === 'heavy' ? 'heavy' : p.combo % 2 ? 'slashB' : 'slashA'; f = s <= 0 ? 0 : s < 1 ? 1 + s * 4 : 5; }
       break;
     }
@@ -409,36 +440,32 @@ function pFrame(p) {
     case 'skill': {
       const S = p.skill;
       if (S.k === 'dash') { a = 'thrust'; f = p.t < S.dur ? 2 : 3 + clamp((p.t - S.dur) / S.rec, 0, 1); }
-      else if (S.k === 'whirl') { if (p.t < S.dur) { a = 'spin'; f = 1; face -= p.t * 22; } }
+      else if (S.k === 'whirl') { if (p.t < S.dur) { a = 'spin'; f = 1; face -= p.t * wepOf(p).whirl.rot; } }
       else if (S.k === 'stance') a = 'guard';
       else if (S.k === 'counter' || S.k === 'shadow') { a = 'slashB'; f = clamp(p.t / .22, 0, 1) * 5; }
       else if (S.k === 'throw') { a = 'slashA'; f = clamp(p.t / .2, 0, 1) * 5; }
       else if (S.k === 'ult') plunge(p.t, .5);
+      else if (S.k === 'leap') { a = 'leap'; const k = p.t / S.dur; f = k < 1 ? (k < .22 ? 0 : k < .58 ? 1 : k < .9 ? 2 : 3) : 3 + clamp((p.t - S.dur) / .12, 0, 1); }
+      else if (S.k === 'pierce') { a = 'pierce'; const u = (p.t - S.t0) / S.dd; f = u < .3 ? 0 : u < 1.05 ? 1 : 2; }
+      else if (S.k === 'flurry') { if (!S.i) a = 'heavy'; else if (S.dur < 9) { a = 'spin'; f = 2; } else { a = S.i % 2 ? 'slashA' : 'slashB'; f = clamp((p.t - S.last) / .12, 0, 1) * 5; } }
       break;
     }
   }
   return { a, f, face };
 }
 // 동작·프레임·방향 → 시트의 한 칸 [시트, x, y, w, h, 기준점 x, y, 칼 밑동 x, y, 칼끝 x, y]
-function psCell(A, fi, d) {
+function psCell(PS, A, fi, d) {
   fi = A.loop ? ((fi % A.n) + A.n) % A.n : clamp(fi, 0, A.n - 1);
   return PS.frames[A.f + fi * PS.dirs + (((d % PS.dirs) + PS.dirs) % PS.dirs)];
 }
-// 칼의 화면 위치: 프레임 사이, 방향 사이를 이어서 궤적이 매끄럽게 (각도·길이로 보간)
-function psSword(A, f, dfl) {
-  const seg = c => { const bx = c[7], by = c[8], dx = c[9] - bx, dy = c[10] - by; return [bx, by, Math.atan2(dy, dx), Math.hypot(dx, dy)]; };
-  const mix = (u, v, t) => [lerp(u[0], v[0], t), lerp(u[1], v[1], t), u[2] + angDiff(u[2], v[2]) * t, lerp(u[3], v[3], t)];
-  const f0 = Math.floor(f), ft = A.loop || f0 + 1 < A.n ? f - f0 : 0, d0 = Math.floor(dfl), dt = dfl - d0;
-  const at = d => mix(seg(psCell(A, f0, d)), seg(psCell(A, f0 + 1, d)), ft);
-  return mix(at(d0), at(d0 + 1), dt);
-}
 let tintCv = null;
 function drawPlayer(p, at) {
-  if (!psReady()) return drawPlayerShape(p, at);
+  const wk = WEAPONS[p.wep] ? p.wep : 'great', PS = PSETS[wk];
+  if (!psReady(wk)) return drawPlayerShape(p, at);
   const [sx, sy] = at || iso(p.x, p.y), sc = view.S / PS.R, k = view.S / 48;
   const { a, f, face } = pFrame(p), A = PS.anims[a], dfl = face / (TAU / PS.dirs);
-  const c = psCell(A, Math.floor(f), Math.round(dfl)), img = psImg[c[0]];
-  ctx.save(); ctx.translate(sx, sy);
+  const c = psCell(PS, A, Math.floor(f), Math.round(dfl)), img = psImgs[wk][c[0]];
+  ctx.save(); ctx.translate(sx, sy - (p.z || 0) * 34 * k);
   if (p.awaken > 0) { ctx.globalCompositeOperation = 'lighter'; circ(0, -24 * k, (26 + Math.sin(G.t * 12) * 2) * k, 'rgba(255,110,40,.18)'); ctx.globalCompositeOperation = 'source-over'; }
   if (p.flash > 0) { const q = Math.min(1, p.flash / .12); ctx.scale(1 + .1 * q, 1 - .08 * q); }
   if (p.st === 'dead') ctx.globalAlpha = Math.max(.6, 1 - Math.max(0, p.t - .6) * .5);
@@ -456,8 +483,9 @@ function drawPlayer(p, at) {
   // 차지·각성·스킬 중에는 칼날이 빛남
   const glow = p.awaken > 0 || p.chargeLv === 2 ? '255,210,63' : p.chargeLv === 1 || p.st === 'skill' ? '255,122,58' : null;
   if (glow) {
+    const hm = wk === 'hammer', gx = hm ? (c[7] + c[9]) / 2 : c[7], gy = hm ? (c[8] + c[10]) / 2 : c[8];   // 해머는 머리 쪽만 빛남
     ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    ctx.strokeStyle = `rgba(${glow},.35)`; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(c[7], c[8]); ctx.lineTo(c[9], c[10]); ctx.stroke();
+    ctx.strokeStyle = `rgba(${glow},.35)`; ctx.lineWidth = hm ? 24 : 9; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(c[9], c[10]); if (c.length > 11) { ctx.moveTo(c[11], c[12]); ctx.lineTo(c[13], c[14]); } ctx.stroke();
     ctx.strokeStyle = `rgba(${glow},.6)`; ctx.lineWidth = 3; ctx.stroke();
     ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
   }
@@ -505,7 +533,7 @@ function drawPlayerShape(p, at) {
 const ghosts = [], silPool = []; let lastGhost = -9;
 function sampleGhost(p) {
   if (ghosts.length && G.t < ghosts[ghosts.length - 1].t) { for (const g of ghosts) silPool.push(g.b.cv); ghosts.length = 0; }
-  const on = (p.st === 'dodge' && p.t < .32) || (p.st === 'skill' && p.skill.k === 'dash') || (p.st === 'exec' && p.t < .16);
+  const on = (p.st === 'dodge' && p.t < .32) || (p.st === 'skill' && /^(dash|pierce|flurry)$/.test(p.skill.k)) || (p.st === 'exec' && p.t < .16);
   if (!on || G.t - lastGhost < .035) return;
   lastGhost = G.t;
   const s = Object.assign({}, p, { flash: 0, awaken: 0 });
@@ -1004,6 +1032,16 @@ function drawParticles(hot) {
     ctx.stroke(); ctx.globalAlpha = 1;
   }
 }
+// 기절한 적 머리 위를 도는 별
+function drawDizzy() {
+  const k = view.S / 48; ctx.fillStyle = '#ffe08a'; ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 1.5;
+  for (const e of G.en) {
+    if (!(e.dizzy > G.t) || e.st !== 'stagger') continue;
+    const [sx, sy] = iso(e.x, e.y), sc = e.T.scale || (e.T.elite ? 1.55 : 1), y0 = sy - (50 * sc + 4) * k;
+    for (let i = 0; i < 3; i++) { const a = G.t * 6 + i / 3 * TAU, x = sx + Math.cos(a) * 13 * sc * k, y = y0 + Math.sin(a) * 5 * sc * k, r = (4 + Math.sin(a)) * k;
+      ctx.beginPath(); for (let j = 0; j < 10; j++) { const q = j / 10 * TAU + G.t * 3, R = j % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(q) * R, y + Math.sin(q) * R); } ctx.closePath(); ctx.stroke(); ctx.fill(); }
+  }
+}
 function drawTexts() {
   const k = view.S / 48; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const n of G.nums) {
@@ -1243,5 +1281,5 @@ function render(rdt) {
   drawPlayerXray();
   drawParticles(true);
   for (const e of G.en) drawEnemyUI(e);
-  drawTexts(); drawEdgeMarks(); drawOverlay(rdt);
+  drawDizzy(); drawTexts(); drawEdgeMarks(); drawOverlay(rdt);
 }

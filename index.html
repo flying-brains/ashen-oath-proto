@@ -162,6 +162,19 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
 .ci.lock b,.ci.lock span{color:#7d7484}.ci.lock em{display:block;font-style:normal;font-size:12px;color:#ffb35a}
 .go.warn{background:#a8283a;color:#fff;border-color:#ff5a6a}
 #ov-set,#ov-book{background:#0d0a0ef0}
+/* 무기 선택 */
+#ov-wep{background:radial-gradient(ellipse at 50% 40%,#2a1410,#0b090d 75%)}
+.weps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 10px}
+.wep{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 10px 10px;border-radius:14px;border:2px solid #ffffff1f;background:linear-gradient(#241a20,#150f15);color:var(--ink);font:inherit;text-align:center;cursor:pointer}
+.wep canvas{position:static;width:150px;height:130px;max-width:100%;object-fit:contain}
+.wep b{font:22px "Black Han Sans",sans-serif;color:#ffcf8a}.wep>span{font-size:13px;color:#cbb99c}
+.wep dl{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;align-items:center;margin:4px 0;width:100%;max-width:170px;font-size:12px;color:#b8a994}
+.wep dt,.wep dd{margin:0}.wep dd{display:flex;gap:3px}.wep dd i{flex:1;height:6px;border-radius:2px;background:#ffffff1c}.wep dd i.on{background:var(--ember)}
+.wep p{margin:0;font-size:12px;line-height:1.4;color:#e3d6c0;text-align:left;width:100%}
+.wep.on{border-color:var(--gold);box-shadow:0 0 18px #ffd23f44;background:linear-gradient(#3a2618,#1a1015)}.wep.on b{color:var(--gold)}
+.wep:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-height:480px){.wep canvas{width:104px;height:90px}.wep b{font-size:18px}.wep{padding:2px 8px 6px;gap:1px}.wep p,.wep>span,.wep dl{font-size:11px}.wep dl{gap:1px 6px;margin:2px 0}.weps{margin:4px 0 6px}}
+@media (max-width:560px) and (orientation:portrait){.weps{grid-template-columns:1fr}.wep canvas{width:110px;height:92px}}
 .go.sm{min-height:40px;font-size:16px;padding:0 20px}
 .dev.perks .chip{min-height:30px;font-size:12px;padding:0 9px}
 .dev{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
@@ -272,6 +285,14 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
     <div class="mb"><button class="go alt sm" id="perkCdx">보유 각인 보기</button><button class="go alt sm" id="perkK">건너뛰기 · 재 +20</button></div>
   </div>
 </div>
+<div class="ov hide" id="ov-wep">
+  <div class="card wide">
+    <h2>무기 선택</h2>
+    <div class="weps" id="wepC"></div>
+    <button class="go" id="wepGo">이 무기로 시작</button>
+    <button class="go alt sm" id="wepX">처음 화면으로</button>
+  </div>
+</div>
 <div class="ov hide" id="ov-map">
   <div class="card wide">
     <div class="mh"><b id="mapA"></b><span id="mapH"></span></div>
@@ -329,7 +350,7 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
     <h2>보스 연습</h2>
     <p class="pl">한 번이라도 만난 보스와 각인 없이 싸웁니다. 판 진행과 저장에는 영향이 없고, 이기거나 쓰러지면 이 메뉴로 돌아옵니다.</p>
     <div class="dev" id="pracE"></div>
-    <div class="devr"><span>난이도</span><div id="pracA"></div></div>
+    <div class="devr"><span>난이도</span><div id="pracA"></div><span>무기</span><div id="pracW"></div></div>
     <p class="pl" id="pracH"></p>
     <button class="go" id="pracGo">싸우기</button>
     <button class="go alt sm" id="pracX">타이틀로</button>
@@ -342,6 +363,7 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
     <div class="dev" id="devE"></div>
     <p class="pl">각인 — 누를 때마다 단계 +1 (최대에서 누르면 해제)</p>
     <div class="dev perks" id="devP"></div>
+    <div class="devr"><span>무기</span><div id="devW"></div></div>
     <div class="devr"><span>특수 전투</span><div id="devS"></div></div>
     <div class="devr"><span>수</span><div id="devN"></div><span>막</span><div id="devA"></div><label><input type="checkbox" id="devG"> 무적</label></div>
     <button class="go" id="devGo">싸우기</button>
@@ -360,9 +382,12 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
 <script src="js/engine.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>
+<script src="js/weapons.js"></script>
 <script src="js/run.js"></script>
 <script src="js/tutorial.js"></script>
 <script src="assets/player.js"></script>
+<script src="assets/player-hammer.js"></script>
+<script src="assets/player-twin.js"></script>
 <script src="assets/enemies.js"></script>
 <script src="js/render.js"></script>
 <script src="js/main.js"></script>

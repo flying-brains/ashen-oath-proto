@@ -228,7 +228,7 @@ function reachable() {
 function runSnapshot() {
   const p = G.p, R = G.run;
   return { v: 2, seed: R.seed, act: R.act, pos: R.pos, done: R.done.slice(), inNode: R.inNode, ash: R.ash,
-    perks: Object.assign({}, p.perks), hp: Math.ceil(p.hp), maxHp: p.maxHp, potions: p.potions, stats: Object.assign({}, G.stats) };
+    wep: p.wep, perks: Object.assign({}, p.perks), hp: Math.ceil(p.hp), maxHp: p.maxHp, potions: p.potions, stats: Object.assign({}, G.stats) };
 }
 function loadRun() { try { const s = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); return s && s.v === 2 ? s : null; } catch (e) { return null; } }
 function saveRun() { try { localStorage.setItem(RUN_KEY, JSON.stringify(runSnapshot())); } catch (e) { } }
