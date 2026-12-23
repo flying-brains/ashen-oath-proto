@@ -3,7 +3,7 @@
 const TUT_STEPS = [
   { k: 'move', t: '이동', d: '왼쪽 화면을 드래그해서 움직이세요 (키보드 WASD)', n: 1 },
   { k: 'combo', t: '4타 콤보', d: '공격 버튼을 연달아 눌러 4번째 공격까지 이어 치세요 (J)', n: 2 },
-  { k: 'charge', t: '차지 공격', d: '공격 버튼을 길게 눌러 모았다가 떼세요', n: 1 },
+  { k: 'charge', t: '차지 공격', d: '공격 버튼을 길게 눌러 모았다가 떼세요. 1단계는 기세 반 칸, 2단계는 한 칸을 씁니다', n: 1, mom: 1 },
   { k: 'dodge', t: '회피', d: '빨간 공격은 막을 수 없습니다. 방향을 누른 채 회피 버튼으로 굴러 피하세요 (K)', n: 2, foe: 'red' },
   { k: 'parry', t: '패링', d: '노란 공격이 닿기 직전, 방향에서 손을 떼고 회피 버튼을 누르세요', n: 2, foe: 'yellow' },
   { k: 's0', t: '균열 돌격', d: '돌격 버튼으로 기사에게 돌진하세요. 드래그하면 방향을 정합니다 (U)', n: 1, mom: 1 },
@@ -54,7 +54,7 @@ function tutTick(dt) {
   if (T.hintT > 0 && (T.hintT -= dt) <= 0) { T.hint = ''; tutUi(); }
   p.cd = [0, 0, 0]; p.potions = 3;
   if (!S) return;
-  if (S.mom) p.mom = Math.max(p.mom, MOM_BAR);
+  if (S.mom) p.mom = Math.max(p.mom, MOM_BAR + 1);
   if (S.k === 'ult' && T.wait <= 0 && p.st !== 'skill') p.mom = 100;
   if (e) {
     if (e.hp < e.maxHp * .5) e.hp = e.maxHp;

@@ -18,12 +18,12 @@ window.BOT = function (W, opt = {}) {
   const setMove = (a, m = 1) => { input.mx = Math.cos(a); input.my = Math.sin(a); input.mag = m; };
   const stop = () => { input.mag = 0; input.mx = input.my = 0; };
   const R = () => (Math.random() - .5) * 2 * (1 - skill * .6);   // 반응 오차
-  let plan = new Map(), atkT = 0, seen = false;
+  let plan = new Map(), want = 2, atkT = 0, seen = false;
   const dodgeAway = (a) => { if (p.dodges <= 0) { log.outOfDodge++; return false; } setMove(a); pressDodge(); log.dodges++; return true; };
   try {
     for (let f = 0; f < maxT * 60; f++) {
       const dt = 1 / 60; let busy = false;
-      if (hold > 0 && (hold -= dt) <= 0) { input.held.atk = false; releaseAttack(); }
+      if (hold > 0) { hold -= dt; if (hold <= 0 || p.holdT < 0 || p.chargeLv >= want) { hold = 0; input.held.atk = false; releaseAttack(); } }
       const boss = G.en.find(e => e.T.boss && e.st !== 'dead' && e.st !== 'downed') || G.en.find(e => e.st !== 'dead' && e.st !== 'spawn');
       // 1) 적 공격 준비
       for (const e of G.en) {
@@ -77,8 +77,8 @@ window.BOT = function (W, opt = {}) {
         if (boss.st === 'broken' && d < 2.5) { stop(); pressAttack(); releaseAttack(); }
         else if (d > 1.8) { setMove(angTo(p, boss)); }
         else {
-          stop(); if (hold <= 0 && (atkT -= dt) <= 0) { atkT = .28; pressAttack(); if (Math.random() < (opt.charge || 0)) { input.held.atk = true; hold = 1.06; } else releaseAttack(); }
-          if (p.mom >= 100) useUlt(); else if (p.cd[1] <= 0 && p.mom >= MOM_BAR) useSkill(1); else if (p.cd[0] <= 0 && p.mom >= MOM_BAR * 2) useSkill(0);
+          stop(); if (hold <= 0 && (atkT -= dt) <= 0) { atkT = .28; pressAttack(); if (Math.random() < (opt.charge || 0) && canCharge(1)) { input.held.atk = true; hold = 2.5; want = canCharge(2) ? 2 : 1; } else releaseAttack(); }
+          if (hold > 0) ; else if (p.mom >= 100) useUlt(); else if (p.cd[1] <= 0 && p.mom >= MOM_BAR) useSkill(1); else if (p.cd[0] <= 0 && p.mom >= MOM_BAR * 2) useSkill(0);
         }
       }
       step(dt); log.t += dt;

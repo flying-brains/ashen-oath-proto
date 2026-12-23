@@ -43,7 +43,7 @@ const WEAPONS = {
     whirl: { n: 5, gap: .16, dur: .95, n2: 6, gap2: .16, dur2: 1.1, r: 2.2, dmg: 9, brk: 4, mv: 3.6, rot: 28, pull: .45 },
     shadow: { dmg: 32, brk: 22 }, vortex: { dmg: 13, brk: 6 }, endure: { dmg: .95, brk: .7 },
     counter: { dmg: 34, brk: 24, r: 2.2, dmg2: 15, brk2: 6, kb2: 2, behind: 1 },
-    ult: { n: 5, range: 7.5, gap: .15, dmg: 34, brk: 15 },
+    ult: { n: 5, range: 7.5, gap: .15, dmg: 51, brk: 15 },
   },
 };
 const wepOf = p => WEAPONS[p && p.wep] || WEAPONS.great;
@@ -62,7 +62,7 @@ function stunEnemy(e, t) {
   releaseTok(e); e.st = 'stagger'; e.stun = t; e.t = 0; e.atk = null; e.z = 0; e.dizzy = G.t + t;
 }
 
-// ---------- 차지 공격 (떼는 순간) ----------
+// ---------- 차지 공격 (떼는 순간, 기세를 쓰므로 맞혀도 기세는 안 참) ----------
 // 해머·쌍검의 차지는 스킬처럼 움직이는 동작이라 st 'skill'로 처리
 function startCharged(lv) {
   const W = wp(), p = G.p;
@@ -89,7 +89,7 @@ function leapLand(S) {
   if (main) p.face = angTo(p, main);
   for (const e of G.en) {
     if (!hittable(e) || (e !== main && dist(p, e) > L.r + e.T.r)) continue;
-    const m = e === main; dealDamage(e, L.dmg * (m ? 1 : L.side), L.brk * (m ? 1 : L.side), { kb: m ? 2 : L.kb, heavy: 1, stun: L.stun, mom: 7, sw, hs: m ? .11 : .04 });
+    const m = e === main; dealDamage(e, L.dmg * (m ? 1 : L.side), L.brk * (m ? 1 : L.side), { kb: m ? 2 : L.kb, heavy: 1, stun: L.stun, mom: 0, sw, hs: m ? .11 : .04 });
   }
   overflow(main); kickBombs({ r: L.r, arc: 360 });
   const fx = p.x + Math.cos(p.face) * .9, fy = p.y + Math.sin(p.face) * .9, c = p.awaken > 0 || S.lv === 2 ? '#ffd23f' : '#ff7a3a';
@@ -116,7 +116,7 @@ function piercing(S, dt) {
   if (tt < S.dd + dt * .5) {
     const m = Math.min(dt, S.dd - (tt - dt)); if (m > 0) { p.x += S.dx * S.sp * m; p.y += S.dy * S.sp * m; keepIn(p); }
     for (const e of G.en) if (!S.hit.has(e) && hittable(e) && segDist(e, S.x0, S.y0, p.x, p.y) < R.w + e.T.r) {
-      S.hit.add(e); dealDamage(e, A.dmg, A.brk, { kb: 1.5, heavy: 1, mom: 6, sw: S.sw, hs: .035 });
+      S.hit.add(e); dealDamage(e, A.dmg, A.brk, { kb: 1.5, heavy: 1, mom: 0, sw: S.sw, hs: .035 });
       addFx({ k: 'slash', x: e.x, y: e.y, a: p.face + Math.PI / 2, r: 1.2, arc: 150, dur: .22, col: '#ffe08a', heavy: 1 });
     }
     if (Math.random() < .8) G.parts.push({ x: p.x, y: p.y, z: .5, vx: rand(-1, 1), vy: rand(-1, 1), vz: 1, life: 0, max: .4, col: '#ff7a3a', size: 3 });

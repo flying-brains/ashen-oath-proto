@@ -334,7 +334,7 @@ function drawGround() {
     }
     ctx.restore();
     // 단계 타이머: 발밑 작은 고리
-    const pr = clamp(p.holdT / chargeK(), 0, 1);
+    const pr = chargePr(p);
     ctx.lineWidth = .1; ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.arc(p.x, p.y, .7, 0, TAU); ctx.stroke();
     ctx.strokeStyle = lv === 2 ? '#ffd23f' : lv === 1 ? '#ff8a4a' : '#d0c4b0';
     ctx.beginPath(); ctx.arc(p.x, p.y, .7, -Math.PI / 2, -Math.PI / 2 + pr * TAU); ctx.stroke();
@@ -362,7 +362,7 @@ function drawChargeAim(p) {
     ctx.beginPath(); for (let i = 0; i < n; i++) { const x = len - .5 - i * .55; ctx.moveTo(x - .4, -.5); ctx.lineTo(x, 0); ctx.lineTo(x - .4, .5); } ctx.stroke();   // 화살표 수 = 돌진 횟수
   }
   ctx.restore();
-  const pr = clamp(p.holdT / chargeK(), 0, 1);
+  const pr = chargePr(p);
   ctx.lineWidth = .1; ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.arc(p.x, p.y, .7, 0, TAU); ctx.stroke();
   ctx.strokeStyle = lv === 2 ? '#ffd23f' : lv === 1 ? '#ff8a4a' : '#d0c4b0'; ctx.beginPath(); ctx.arc(p.x, p.y, .7, -Math.PI / 2, -Math.PI / 2 + pr * TAU); ctx.stroke();
 }

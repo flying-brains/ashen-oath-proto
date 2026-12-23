@@ -163,6 +163,7 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
 .go.warn{background:#a8283a;color:#fff;border-color:#ff5a6a}
 #ov-set,#ov-book{background:#0d0a0ef0}
 /* 무기 선택 */
+#ov-wep h2 small{font:12px "Noto Sans KR",sans-serif;color:#9d8f7c;margin-left:8px}
 #ov-wep{background:radial-gradient(ellipse at 50% 40%,#2a1410,#0b090d 75%)}
 .weps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 10px}
 .wep{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 10px 10px;border-radius:14px;border:2px solid #ffffff1f;background:linear-gradient(#241a20,#150f15);color:var(--ink);font:inherit;text-align:center;cursor:pointer}
@@ -287,7 +288,7 @@ body.menu #hud,body.menu #btns,body.menu #joy,body.menu #boss,body.menu #boss2{v
 </div>
 <div class="ov hide" id="ov-wep">
   <div class="card wide">
-    <h2>무기 선택</h2>
+    <h2>무기 선택 <small>차지 공격은 1단계에 기세 반 칸, 2단계에 한 칸을 씁니다</small></h2>
     <div class="weps" id="wepC"></div>
     <button class="go" id="wepGo">이 무기로 시작</button>
     <button class="go alt sm" id="wepX">처음 화면으로</button>

@@ -74,7 +74,7 @@ function hud() {
   cdv('b-pot', p.potions ? p.potCd : 1);
   const ex = G.mode === 'play' && !!execTarget() && p.st !== 'exec';
   setv('b-atk', 'ex', ex, (el, v) => { el.classList.toggle('ex', v); el.querySelector('span').textContent = v ? '처형' : '공격'; });
-  const ch = p.st === 'charge' ? clamp(p.holdT / chargeK(), 0, 1) : 0;
+  const ch = p.st === 'charge' ? chargePr(p) : 0;
   setv('b-atk', 'c', ch.toFixed(2), (el, v) => el.querySelector('.ring').style.setProperty('--c', v + 'turn'));
 }
 

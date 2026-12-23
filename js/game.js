@@ -300,6 +300,10 @@ let eid = 0;
 const pk = id => (G.p && G.p.perks[id]) || 0;
 const maxDodges = () => 2 + pk('dodge');
 const chargeK = () => pk('charge') ? .7 : 1;
+// 차지 공격: 1단계 기세 반 칸, 2단계 한 칸을 떼는 순간 씀. 시간은 앞 동작이 끝나고 차지 자세가 된 뒤부터 셈
+const CHARGE_COST = [0, MOM_BAR / 2, MOM_BAR], canCharge = lv => G.p.mom >= CHARGE_COST[lv] - .01;
+const chargePr = p => clamp(p.t / chargeK(), 0, canCharge(2) ? 1 : .5);   // 고리 진행도: 2단계 기세가 없으면 절반에서 멈춤
+const holding = () => input.held.atk && G.p.holdT > .25;
 const skillCd = i => SKILLS[i].cd * (i === 0 ? wp().dash.cd : 1) * (i === 0 && pk('dash') ? .65 : i === 2 && pk('stance') ? .6 : 1) * (pk('oath_mom') ? .6 : 1);
 const dodgeT = () => 1.5 * (pk('drec') ? .65 : 1);
 
@@ -395,6 +399,8 @@ function pressAttack() {
 function releaseAttack() {
   const p = G.p; p.holdT = -1;
   if (p.st === 'charge') {
+    while (p.chargeLv > 0 && !canCharge(p.chargeLv)) p.chargeLv--;
+    p.mom = Math.max(0, p.mom - CHARGE_COST[p.chargeLv]);
     if (p.chargeLv >= 1 && !wp().heavy) { if (G.tut) tutEv('charge'); startCharged(p.chargeLv); }   // 해머 도약·쌍검 돌진
     else if (p.chargeLv >= 1) { if (G.tut) tutEv('charge'); p.st = 'heavy'; p.t = 0; p.hit = HEAVY[p.chargeLv]; p.hitDone = false; p.sarmor = p.chargeLv === 2; autoFace(3.6); sfx('swing'); }
     else p.st = 'idle';
@@ -570,7 +576,7 @@ function updatePlayer(dt) {
     if (E.n <= 0) p.echo = null;
   }
   if (p.comboWin > 0) p.comboWin -= dt;
-  if (G.t - p.lastHitT > 8 && p.mom > 0 && p.mom < 100) p.mom = Math.max(0, p.mom - 6 * dt);
+  if (G.t - p.lastHitT > 8 && p.st !== 'charge' && p.mom > 0 && p.mom < 100) p.mom = Math.max(0, p.mom - 6 * dt);
   p.x += p.kx * dt; p.y += p.ky * dt; const dec = Math.pow(.002, dt); p.kx *= dec; p.ky *= dec;
   if (p.trap) {
     const Q = p.trap; Q.t -= dt; Q.tick -= dt;
@@ -602,7 +608,10 @@ function updatePlayer(dt) {
   // 길게 누르면 차지로 전환
   if (input.held.atk && p.holdT >= 0) {
     p.holdT += dt;
-    if (p.holdT > .25 && (p.st === 'idle' || (p.st === 'atk' && p.t >= p.hit.st + p.hit.ac))) { p.st = 'charge'; p.t = 0; p.chargeLv = 0; }
+    if (holding() && p.st === 'idle') {
+      if (canCharge(1)) { p.st = 'charge'; p.t = 0; p.chargeLv = 0; p.noMom = false; }
+      else { p.holdT = -1; addText(p.x, p.y, '기세 부족', '#c9b8a4'); buzz(8); }
+    }
   }
   const mv = moveVec(), as = spd();
   switch (p.st) {
@@ -619,12 +628,13 @@ function updatePlayer(dt) {
         if (p.combo === 3 && pk('wave')) { const c = Math.cos(p.face), s2 = Math.sin(p.face);
           G.proj.push({ x: p.x + c * .6, y: p.y + s2 * .6, vx: c * 13, vy: s2 * 13, life: .55, dmg: (14 + 10 * pk('wave')) * wp().waveK, brk: 10 * wp().waveK, friendly: true, pierce: true, hit: new Set(), kind: 'crescent' }); }
       }
-      if (p.queued && t >= H.st + H.ac + H.rc * .45) { startLight(); break; }
+      if (p.queued && !(holding() && canCharge(1)) && t >= H.st + H.ac + H.rc * .45) { startLight(); break; }
       if (t >= H.st + H.ac + H.rc) { p.st = 'idle'; p.comboWin = .35; if (p.combo === 3) p.comboWin = 0; }
       break;
     }
     case 'charge': {
-      const ck = chargeK(), lv = p.holdT >= 1.0 * ck ? 2 : p.holdT >= .5 * ck ? 1 : 0;
+      const ck = chargeK(), full = p.t >= 1.0 * ck, lv = full && canCharge(2) ? 2 : p.t >= .5 * ck && canCharge(1) ? 1 : 0;
+      if (full && lv < 2 && !p.noMom) { p.noMom = true; addText(p.x, p.y, '기세 부족', '#c9b8a4'); buzz(8); }
       if (lv > p.chargeLv) { p.chargeLv = lv; sfx('charge'); buzz(lv === 2 ? 25 : 12); if (lv === 2) addFx({ k: 'ring', x: p.x, y: p.y, r0: 2, r1: .5, dur: .25, col: '#ffd23f' }); }
       p.sarmor = lv === 2;
       if (mv.m > 0) { p.x += mv.x * 1.3 * dt; p.y += mv.y * 1.3 * dt; }
@@ -634,7 +644,7 @@ function updatePlayer(dt) {
     }
     case 'heavy': {
       const H = p.hit, t = p.t * as;
-      if (!p.hitDone && t >= H.st) { p.hitDone = true; swingHit(H, ++G.swId, { mom: 6, heavy: 1, hs: H.stun ? .1 : .08 }); shake(H.stun ? 6 : 3); buzz(H.stun ? 35 : 25); if (H.stun) decal(p.x + Math.cos(p.face) * 1.3, p.y + Math.sin(p.face) * 1.3, 'crack', 1); }
+      if (!p.hitDone && t >= H.st) { p.hitDone = true; swingHit(H, ++G.swId, { mom: 0, heavy: 1, hs: H.stun ? .1 : .08 }); shake(H.stun ? 6 : 3); buzz(H.stun ? 35 : 25); if (H.stun) decal(p.x + Math.cos(p.face) * 1.3, p.y + Math.sin(p.face) * 1.3, 'crack', 1); }
       if (t >= H.st + H.ac + H.rc) { p.st = 'idle'; p.sarmor = false; }
       break;
     }
